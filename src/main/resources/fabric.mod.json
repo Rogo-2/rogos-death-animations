@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "${id}",
+	"version": "${version}",
+	"name": "${name}",
+	"description": "Choose how deaths look: styles, kill effects, kill sounds and a death camera. Visual only, safe for PvP.",
+	"authors": [
+		"Rogo"
+	],
+	"contact": {
+		"sources": "https://github.com/Rogo-2/rogos-death-animations",
+		"issues": "https://github.com/Rogo-2/rogos-death-animations/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/rogos-death-animations/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"rogo.deathanimations.client.DeathAnimationsClient"
+		]
+	},
+	"mixins": [
+		"rogos-death-animations.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=${loader}",
+		"minecraft": "${minecraft}",
+		"fabric-api": "*"
+	}
+}
