@@ -2,6 +2,7 @@ package rogo.deathanimations.mixin;
 
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,6 +13,7 @@ import rogo.deathanimations.client.Corpses;
 import rogo.deathanimations.client.DeathStyle;
 import rogo.deathanimations.client.DeathStyles;
 import rogo.deathanimations.client.FrozenPoses;
+import rogo.deathanimations.client.WorldPreview;
 
 /** Hides dying entities: right away for None, or when their duration is over. */
 @Mixin(EntityRenderer.class)
@@ -32,6 +34,11 @@ public abstract class EntityRendererMixin {
 
 	private static void rda$check(Entity entity, CallbackInfoReturnable<Boolean> cir) {
 		if (!(entity instanceof LivingEntity living)) return;
+		// camera preview: the body standing in your place is drawn, not you
+		if ((entity == Minecraft.getInstance().player && WorldPreview.hidesYou()) || WorldPreview.hidesDummy(entity)) {
+			cir.setReturnValue(false);
+			return;
+		}
 		// None: never drawn. Other styles: hidden once their duration is over.
 		if (DeathStyles.styleFor(living).hidesBody
 				|| (DeathStyles.isDying(living) && Corpses.isFinished(living))) {

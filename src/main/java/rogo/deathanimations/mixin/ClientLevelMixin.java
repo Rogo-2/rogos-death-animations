@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rogo.deathanimations.client.Corpses;
 import rogo.deathanimations.client.DeathSounds;
+import rogo.deathanimations.client.OwnDeath;
 
 /** Keeps dead bodies on screen longer, and mutes death sounds when the sound setting is Off. */
 @Mixin(ClientLevel.class)
@@ -17,7 +18,7 @@ public abstract class ClientLevelMixin {
 	@Inject(method = "removeEntity", at = @At("HEAD"), cancellable = true)
 	private void rda$keepBody(int id, Entity.RemovalReason reason, CallbackInfo ci) {
 		Entity entity = ((ClientLevel) (Object) this).getEntity(id);
-		if (entity != null && Corpses.shouldKeep(entity)) ci.cancel();
+		if (OwnDeath.freezeInsteadOfRemove(entity) || (entity != null && Corpses.shouldKeep(entity))) ci.cancel();
 	}
 
 	@Inject(method = "playSound(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZJ)V",

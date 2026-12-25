@@ -3,13 +3,21 @@
 	"package": "rogo.deathanimations.mixin",
 	"compatibilityLevel": "${java}",
 	"client": [
+		"CameraMixin",
 		"ClientLevelMixin",
+		"DeathScreenAccessor",
 		"EntityRendererMixin",
+		"HudMixin",
+		"KeyboardInputMixin",
 		"LightningBoltMixin",
 		"LivingEntityMixin",
 		"LivingEntityRendererMixin",
 		"LivingEntityRenderStateMixin",
-		"MultiPlayerGameModeMixin"
+		"LocalPlayerMixin",
+		"MouseHandlerMixin",
+		"MultiPlayerGameModeMixin",
+		"ScreenFadeMixin",
+		"ScreenSwapMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

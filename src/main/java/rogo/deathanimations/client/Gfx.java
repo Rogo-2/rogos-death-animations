@@ -59,6 +59,14 @@ public final class Gfx {
 		*///?}
 	}
 
+	public void text(Font font, net.minecraft.util.FormattedCharSequence text, int x, int y, int argb) {
+		//? if >=26.1 {
+		g.text(font, text, x, y, argb);
+		//?} else {
+		/*g.drawString(font, text, x, y, argb);
+		*///?}
+	}
+
 	public void centeredText(Font font, Component text, int x, int y, int argb) {
 		//? if >=26.1 {
 		g.centeredText(font, text, x, y, argb);

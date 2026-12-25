@@ -48,6 +48,10 @@ public class SettingsScreen extends Screen {
 	private boolean pendingEnabled;
 	private final Map<Target, ModConfig.TargetSettings> pending = new EnumMap<>(Target.class);
 	private final Map<Target, PreviewPanel> previews = new EnumMap<>(Target.class);
+	private ModConfig.OwnDeathSettings pendingOwnDeath;
+	/** My own death tab: false = the death effect, true = camera & death screen */
+	private boolean ownDeathCameraPage = false;
+	private int ownDeathHelpY = -1;
 	/** null = General tab */
 	private Target tab = null;
 
@@ -72,6 +76,7 @@ public class SettingsScreen extends Screen {
 		this.lastScreen = lastScreen;
 		ModConfig config = ModConfig.get();
 		this.pendingEnabled = config.enabled;
+		this.pendingOwnDeath = config.ownDeath.copy();
 		for (Target target : Target.values()) {
 			ModConfig.TargetSettings copy = config.settingsFor(target).copy();
 			pending.put(target, copy);
@@ -117,6 +122,7 @@ public class SettingsScreen extends Screen {
 		picker = null;
 		hexBox = null;
 		soundHintY = -1;
+		ownDeathHelpY = -1;
 		soundRows.clear();
 		starButtons.clear();
 		addTabs();
@@ -156,6 +162,17 @@ public class SettingsScreen extends Screen {
 		Runnable changed = () -> preview.restart(false);
 		int x = left(), half = half(), x2 = left() + half + 4, y = TOP, w = panelWidth();
 		DeathStyle style = s.style;
+
+		if (target == Target.MY_DEATH) {
+			// two pages: the death effect (like the other tabs) and the camera & death screen
+			addPageButton("Death effect", false, x, y, half);
+			addPageButton("Camera & screen", true, x2, y, half);
+			y += ROW;
+			if (ownDeathCameraPage) {
+				initOwnDeathCamera(y);
+				return;
+			}
+		}
 
 		// row 1: style
 		this.addRenderableWidget(CycleButton.builder((DeathStyle st) -> Component.literal(st.label), s.style)
@@ -263,6 +280,104 @@ public class SettingsScreen extends Screen {
 					changed.run();
 				}));
 			}
+		}
+	}
+
+	// ------------------------------------------------------------ my own death: camera & screen
+
+	private void addPageButton(String label, boolean cameraPage, int x, int y, int width) {
+		Component text = ownDeathCameraPage == cameraPage
+				? Component.literal(label).withStyle(ChatFormatting.YELLOW) : Component.literal(label);
+		this.addRenderableWidget(Button.builder(text, button -> {
+			ownDeathCameraPage = cameraPage;
+			this.rebuildWidgets();
+		}).bounds(x, y, width, 20).build());
+	}
+
+	private void initOwnDeathCamera(int y) {
+		ModConfig.OwnDeathSettings o = pendingOwnDeath;
+		int x = left(), half = half(), x2 = left() + half + 4, w = panelWidth();
+
+		this.addRenderableWidget(CycleButton.builder((CameraMode m) -> Component.literal(m.label), o.camera)
+				.withValues(CameraMode.values())
+				.create(x, y, w, 20, Component.literal("Camera"), (button, value) -> {
+					o.camera = value;
+					this.rebuildWidgets();
+				}));
+		y += ROW;
+
+		ValueSlider distance = this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Distance", 2, 20, 1,
+				v -> v + " blocks", () -> o.cameraDistance, v -> o.cameraDistance = v, () -> {
+		}));
+		ValueSlider speed = this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Speed", 25, 300, 5,
+				v -> v + "%", () -> o.cameraSpeed, v -> o.cameraSpeed = v, () -> {
+		}));
+		distance.active = o.camera != CameraMode.FIRST_PERSON && o.camera != CameraMode.LOOK_AT_KILLER;
+		speed.active = o.camera != CameraMode.FIRST_PERSON;
+		y += ROW;
+
+		CycleButton<Boolean> screenButton = this.addRenderableWidget(CycleButton.builder(
+						(Boolean custom) -> Component.literal(custom ? "Cinematic" : "Vanilla"), o.customScreen)
+				.withValues(true, false)
+				.create(x, y, w, 20, Component.literal("Death screen"), (button, value) -> {
+					o.customScreen = value;
+					this.rebuildWidgets();
+				}));
+		screenButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+				"Cinematic: nothing in the way while you watch, the buttons come after.\n"
+						+ "Vanilla: Minecraft's red death screen (the camera still works behind it).")));
+		y += ROW;
+
+		CycleButton<AutoRespawnMode> autoButton = this.addRenderableWidget(CycleButton.builder(
+						(AutoRespawnMode m) -> Component.literal(m.label), o.autoRespawnMode)
+				.withValues(AutoRespawnMode.values())
+				.create(x, y, w, 20, Component.literal("Auto respawn"), (button, value) -> {
+					o.autoRespawnMode = value;
+					this.rebuildWidgets(); // the slider below changes its name
+				}));
+		autoButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+				"Server default: if the server/world has instant respawn, you respawn by itself after the animation. Otherwise the buttons.\n"
+						+ "On: the animation plays, fades to black and you respawn by itself (needs the Cinematic screen).\n"
+						+ "Off: always the death screen with buttons, so the animation plays everywhere.")));
+		y += ROW;
+
+		// with auto respawn: when you respawn; otherwise: when the buttons show up
+		boolean auto = o.autoRespawnMode == AutoRespawnMode.ON;
+		ValueSlider delay = this.addRenderableWidget(new ValueSlider(x, y, w, 20, auto ? "Respawn after" : "Buttons after", 0, 200, 10,
+				ticks -> String.format(Locale.ROOT, "%.1fs", ticks / 20.0), () -> o.buttonDelayTicks, v -> o.buttonDelayTicks = v, () -> {
+		}));
+		delay.active = o.customScreen;
+		y += ROW;
+
+		this.addRenderableWidget(CycleButton.builder((RespawnAnimation r) -> Component.literal(r.label), o.respawnAnim)
+				.withValues(RespawnAnimation.values())
+				.create(x, y, w, 20, Component.literal("Respawn animation"), (button, value) -> o.respawnAnim = value));
+		y += ROW;
+		ownDeathHelpY = y + 4;
+	}
+
+	private void drawOwnDeathHelp(Gfx g) {
+		ModConfig.OwnDeathSettings o = pendingOwnDeath;
+		String camera = switch (o.camera) {
+			case FIRST_PERSON -> "Camera stays in your eyes, like normal.";
+			case PULL_BACK -> "Camera pulls back and up, looking at your body.";
+			case FLY_UP -> "Camera rises up and tips forward to look down.";
+			case CIRCLE -> "Camera slowly circles around your body.";
+			case LOOK_AT_KILLER -> "You turn to look at whoever killed you.";
+		};
+		String screen = switch (o.autoRespawnMode) {
+			case ON -> o.customScreen ? "Fades to black and respawns you by itself." : "Auto respawn On needs the Cinematic screen.";
+			case OFF -> "Always shows the death screen, even where respawn is instant.";
+			case SERVER_DEFAULT -> "Follows the server: if it has instant respawn, you respawn by itself after the animation.";
+		};
+		int y = ownDeathHelpY;
+		String freeze = "While you're dead, everything around you freezes in place. Hover the buttons for more.";
+		for (String line : new String[]{camera, screen, freeze, "Test it: die in a singleplayer world."}) {
+			for (var part : this.font.split(Component.literal(line), panelWidth())) {
+				g.text(this.font, part, left(), y, GREY);
+				y += 10;
+			}
+			y += 3;
 		}
 	}
 
@@ -412,20 +527,27 @@ public class SettingsScreen extends Screen {
 			Target target = tab;
 			int px1 = previewX1(), px2 = left() + totalWidth(), y = previewY2() + 4;
 			int gap = 4, bw = (px2 - px1 - 3 * gap) / 4;
+			boolean cameraPage = target == Target.MY_DEATH && ownDeathCameraPage;
 			Button here = this.addRenderableWidget(Button.builder(Component.literal("Preview here"),
 					button -> previews.get(target).restart(true)).bounds(px1, y, bw, 20).build());
-			here.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-					"Plays it in this box.")));
+			here.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(cameraPage
+					? "The camera can only be previewed in the world." : "Plays it in this box.")));
+			here.active = !cameraPage;
 			Button inWorld = this.addRenderableWidget(Button.builder(Component.literal("Preview in world"), button -> {
 				PreviewPanel.stopListSound();
-				WorldPreview.start(pending.get(target), target == Target.MOBS, this);
+				if (cameraPage) WorldPreview.startAsYou(pending.get(Target.MY_DEATH), pendingOwnDeath, this);
+				else WorldPreview.start(pending.get(target), target == Target.MOBS, this);
 			}).bounds(px1 + bw + gap, y, bw, 20).build());
-			inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+			if (cameraPage) inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+					"Plays your death from your own eyes: the effect, the camera and the respawn animation.\n"
+							+ "Only you can see it. Esc stops it.")));
+			else inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Plays it for real, a few blocks in front of you. Only you can see it.\n"
 							+ "Needs some open space: near a wall the body may appear in a different spot.\n"
 							+ "Esc stops it. The settings come back by themselves.")));
 			this.addRenderableWidget(Button.builder(Component.literal("Reset tab"), button -> {
-				copyInto(ModConfig.defaultFor(target), pending.get(target));
+				if (target == Target.MY_DEATH && ownDeathCameraPage) pendingOwnDeath = new ModConfig.OwnDeathSettings();
+				else copyInto(ModConfig.defaultFor(target), pending.get(target));
 				pickingSound = false;
 				previews.get(target).restart(false);
 				this.rebuildWidgets();
@@ -443,6 +565,7 @@ public class SettingsScreen extends Screen {
 			ModConfig config = ModConfig.get();
 			config.enabled = pendingEnabled;
 			pending.forEach((target, settings) -> config.targets.put(target, settings.copy()));
+			config.ownDeath = pendingOwnDeath.copy();
 			ModConfig.save();
 			this.onClose();
 		}).bounds(x, y, bw, 20).build());
@@ -547,6 +670,10 @@ public class SettingsScreen extends Screen {
 		}
 
 		ModConfig.TargetSettings s = pending.get(tab);
+		if (ownDeathHelpY >= 0) {
+			drawOwnDeathHelp(g);
+			return;
+		}
 		if (pickingSound) {
 			drawSoundListExtras(g);
 		} else if (s.style.usesColor && s.colorMode != ColorMode.CUSTOM) {

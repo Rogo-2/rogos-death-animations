@@ -26,6 +26,44 @@ public final class ModConfig {
 	public static final int DURATION_STEP_TICKS = 5;  // 0.25 s
 	public static final int VANILLA_DURATION_TICKS = 20;
 
+	/** Settings only for your own death: the camera and the death screen. */
+	public static final class OwnDeathSettings {
+		public CameraMode camera = CameraMode.PULL_BACK;
+		/** blocks */
+		public int cameraDistance = 6;
+		/** percent */
+		public int cameraSpeed = 100;
+		/** true = our death screen (buttons come after the animation), false = Minecraft's */
+		public boolean customScreen = true;
+		/** how long before the buttons show up (or before the auto respawn) */
+		public int buttonDelayTicks = 40;
+		/** Server default / On (fade to black and respawn by itself, never in hardcore) / Off */
+		public AutoRespawnMode autoRespawnMode = AutoRespawnMode.SERVER_DEFAULT;
+		/** how the camera comes back into your eyes after respawning */
+		public RespawnAnimation respawnAnim = RespawnAnimation.FLY_DOWN;
+
+		public OwnDeathSettings copy() {
+			OwnDeathSettings c = new OwnDeathSettings();
+			c.camera = camera;
+			c.cameraDistance = cameraDistance;
+			c.cameraSpeed = cameraSpeed;
+			c.customScreen = customScreen;
+			c.buttonDelayTicks = buttonDelayTicks;
+			c.autoRespawnMode = autoRespawnMode;
+			c.respawnAnim = respawnAnim;
+			return c;
+		}
+
+		void fix() {
+			if (camera == null) camera = CameraMode.PULL_BACK;
+			if (autoRespawnMode == null) autoRespawnMode = AutoRespawnMode.SERVER_DEFAULT;
+			if (respawnAnim == null) respawnAnim = RespawnAnimation.FLY_DOWN;
+			cameraDistance = clamp(cameraDistance, 2, 20);
+			cameraSpeed = clamp(cameraSpeed, 25, 300);
+			buttonDelayTicks = clamp(buttonDelayTicks, 0, 200);
+		}
+	}
+
 	/** The settings for one target (my kills, other players, ...). */
 	public static final class TargetSettings {
 		public DeathStyle style = DeathStyle.VANILLA;
@@ -86,6 +124,7 @@ public final class ModConfig {
 	public boolean enabled = true;
 	/** percent, how zoomed in the settings preview is (and how close the in-world preview stands) */
 	public int previewZoom = 100;
+	public OwnDeathSettings ownDeath = new OwnDeathSettings();
 	/** sound ids you starred in the sound list */
 	public List<String> favoriteSounds = new ArrayList<>();
 	public Map<Target, TargetSettings> targets = defaults();
@@ -135,6 +174,8 @@ public final class ModConfig {
 		instance.targets = fixed;
 		instance.previewZoom = clamp(instance.previewZoom, 40, 250);
 		if (instance.favoriteSounds == null) instance.favoriteSounds = new ArrayList<>();
+		if (instance.ownDeath == null) instance.ownDeath = new OwnDeathSettings();
+		instance.ownDeath.fix();
 	}
 
 	public static void save() {

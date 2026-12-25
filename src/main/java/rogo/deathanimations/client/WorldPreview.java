@@ -39,6 +39,10 @@ public final class WorldPreview {
 	private static int endAt;
 	private static boolean removing = false;
 	private static int nextId = -2_000_000;
+	/** camera preview: the body is you, standing where you are, and the death camera runs */
+	private static boolean asYou = false;
+	private static ModConfig.OwnDeathSettings cameraSettings;
+	private static int respawnAt;
 	/** every sound the preview can make, so stopping it early also silences it */
 	private static final Set<Identifier> sounds = new HashSet<>();
 
@@ -52,6 +56,44 @@ public final class WorldPreview {
 
 	public static boolean isRemoving() {
 		return removing;
+	}
+
+	public static boolean isActive() {
+		return dummy != null || returnTo != null;
+	}
+
+	/** During the camera preview your real player is hidden: the body standing in your place is drawn instead. */
+	public static boolean hidesYou() {
+		return asYou && dummy != null && ticks >= KILL_AT;
+	}
+
+	/** The whole camera preview (before the death, during it, and the respawn animation): no walking. */
+	public static boolean locksMovement() {
+		return asYou && returnTo != null;
+	}
+
+	/** The stand-in body isn't drawn before it dies, or while the camera is still inside its head. */
+	public static boolean hidesDummy(Entity entity) {
+		return asYou && entity == dummy && (ticks < KILL_AT || DeathCamera.cameraNearEye());
+	}
+
+	/** Preview of your own death: the death effect plus the death camera and respawn animation, from your eyes. */
+	public static void startAsYou(ModConfig.TargetSettings deathEffect, ModConfig.OwnDeathSettings camera, Screen settingsScreen) {
+		start(deathEffect, false, settingsScreen);
+		Minecraft mc = Minecraft.getInstance();
+		if (dummy == null || mc.player == null) return;
+		LocalPlayer player = mc.player;
+		asYou = true;
+		cameraSettings = camera.copy();
+		dummy.snapTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+		dummy.setYHeadRot(player.getYHeadRot());
+		dummy.yBodyRot = player.yBodyRot;
+		dummy.yBodyRotO = player.yBodyRot;
+		int deathTicks = Math.max(60, cameraSettings.buttonDelayTicks);
+		respawnAt = KILL_AT + deathTicks;
+		// after the "respawn": time for the respawn animation (shorter when it's off or fast)
+		double animTicks = cameraSettings.respawnAnim == RespawnAnimation.OFF ? 0 : 28 * 100.0 / cameraSettings.cameraSpeed;
+		endAt = respawnAt + 8 + (int) Math.ceil(animTicks);
 	}
 
 	public static void start(ModConfig.TargetSettings previewSettings, boolean zombie, Screen settingsScreen) {
@@ -110,16 +152,29 @@ public final class WorldPreview {
 
 	/** Every tick. */
 	public static void tick() {
-		if (dummy == null) return;
+		if (dummy == null && returnTo == null) return;
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.level == null || dummy.level() != mc.level) {
+		if (mc.level == null || (dummy != null && dummy.level() != mc.level)) {
 			dummy = null;
 			returnTo = null;
 			return;
 		}
 		ticks++;
 
-		if (ticks == KILL_AT) {
+		if (asYou && ticks == KILL_AT) {
+			DeathCamera.startPreview(cameraSettings, dummy.position(), dummy.getYRot(), dummy.getXRot(), dummy.getEyeHeight());
+		}
+		if (asYou && ticks == respawnAt) {
+			// "respawn": the body goes, the camera comes back into your eyes
+			if (cameraSettings.autoRespawnMode == AutoRespawnMode.ON) ScreenFade.fadeIn(12);
+			removeDummy();
+			DeathCamera.endPreview();
+		}
+		if (asYou && cameraSettings.autoRespawnMode == AutoRespawnMode.ON && ticks == respawnAt - 15) {
+			ScreenFade.fadeOut(15);
+		}
+
+		if (ticks == KILL_AT && dummy != null) {
 			dummy.hurtTime = 10;   // red flash, like a real hit
 			dummy.setHealth(0F);   // starts dying: the mod's normal death code takes over from here
 			if (settings.soundMode != SoundMode.OFF) {
@@ -133,6 +188,11 @@ public final class WorldPreview {
 		// done, or you pressed Esc / opened something: back to the settings
 		boolean somethingOpened = ticks > 2 && Screens.current() != null;
 		if (ticks >= endAt || somethingOpened) {
+			if (somethingOpened) {
+				DeathCamera.cancelPreview();
+				ScreenFade.clear();
+			}
+			asYou = false;
 			cleanUp();
 			Screen back = returnTo;
 			returnTo = null;
@@ -144,6 +204,7 @@ public final class WorldPreview {
 	private static void cleanUp() {
 		Minecraft mc = Minecraft.getInstance();
 		removeDummy();
+		asYou = false;
 		for (Identifier sound : sounds) mc.getSoundManager().stop(sound, null);
 		sounds.clear();
 		if (mc.level == null) return;
