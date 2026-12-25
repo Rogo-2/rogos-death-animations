@@ -32,6 +32,8 @@ public final class DeathCamera {
 	private static float yaw0, pitch0;
 	private static int killerId = Integer.MIN_VALUE;
 	private static String killerName = null;
+	/** the death message's key, like "death.attack.lava": tells us the cause when nobody killed you */
+	private static String deathKey = null;
 	/** Minecraft makes a new player when you respawn, so this tells us the death is over */
 	private static LocalPlayer deadPlayer;
 
@@ -75,6 +77,30 @@ public final class DeathCamera {
 	/** Name of whoever killed you (from the death message), or null. */
 	public static String killerName() {
 		return active ? killerName : null;
+	}
+
+	/** What killed you when nobody did ("Gravity", "Lava"...), or null for /kill and unknown causes. */
+	public static String deathCause() {
+		if (!active || deathKey == null) return null;
+		String k = deathKey;
+		if (k.startsWith("death.fell") || k.startsWith("death.attack.fall")) return "Gravity";
+		String[][] causes = {
+				{"death.attack.lava", "Lava"}, {"death.attack.hotFloor", "Magma"},
+				{"death.attack.inFire", "Fire"}, {"death.attack.onFire", "Fire"}, {"death.attack.campfire", "Fire"},
+				{"death.attack.drown", "Drowning"}, {"death.attack.outOfWorld", "the Void"},
+				{"death.attack.starve", "Hunger"}, {"death.attack.cactus", "a Cactus"},
+				{"death.attack.lightningBolt", "Lightning"}, {"death.attack.freeze", "Freezing"},
+				{"death.attack.indirectMagic", "Magic"}, {"death.attack.magic", "Magic"},
+				{"death.attack.wither", "the Wither effect"}, {"death.attack.explosion", "an Explosion"},
+				{"death.attack.badRespawnPoint", "a Respawn Point"}, {"death.attack.flyIntoWall", "a Wall"},
+				{"death.attack.inWall", "Suffocation"}, {"death.attack.cramming", "Cramming"},
+				{"death.attack.sweetBerryBush", "a Berry Bush"}, {"death.attack.stalagmite", "a Stalagmite"},
+				{"death.attack.fallingStalactite", "a Stalactite"}, {"death.attack.anvil", "an Anvil"},
+				{"death.attack.fallingBlock", "a Falling Block"}, {"death.attack.dragonBreath", "Dragon Breath"},
+				{"death.attack.dryout", "Drying Out"}, {"death.attack.sonic_boom", "a Sonic Boom"},
+		};
+		for (String[] cause : causes) if (k.startsWith(cause[0])) return cause[1];
+		return null;
 	}
 
 	public static Entity killer() {
@@ -327,14 +353,49 @@ public final class DeathCamera {
 		return hit.getLocation().subtract(dir.scale(0.3 / length));
 	}
 
+	/** Best guess for who blew up the anchor: a player close to you who just swung their arm, else the closest one. */
+	private static Entity guessAnchorUser(LocalPlayer you) {
+		if (Minecraft.getInstance().level == null) return null;
+		Entity swinging = null, closest = null;
+		for (net.minecraft.world.entity.player.Player other : Minecraft.getInstance().level.players()) {
+			if (other == you) continue;
+			double d = other.distanceToSqr(you);
+			if (d > 8 * 8) continue;
+			if (isSwinging(other) && (swinging == null || d < swinging.distanceToSqr(you))) swinging = other;
+			if (d <= 5 * 5 && (closest == null || d < closest.distanceToSqr(you))) closest = other;
+		}
+		return swinging != null ? swinging : closest;
+	}
+
+	private static boolean isSwinging(net.minecraft.world.entity.LivingEntity entity) {
+		//? if >=26.1 {
+		return entity.isSwinging();
+		//?} else {
+		/*return entity.swinging;
+		*///?}
+	}
+
 	/** The death message says who killed you ("Rogo_2 was slain by Iron Golem"): find that entity nearby. */
 	private static int findKiller(Component message, LocalPlayer player) {
 		killerName = null;
+		deathKey = null;
 		if (message == null || !(message.getContents() instanceof TranslatableContents contents)) return Integer.MIN_VALUE;
+		deathKey = contents.getKey();
 		if (Minecraft.getInstance().level == null) return Integer.MIN_VALUE;
 		Object[] args = contents.getArgs();
 		// the 2nd part of "X was slain by Y" is the killer (falls, /kill... have no 2nd part)
 		if (args.length > 1) killerName = args[1] instanceof Component c ? c.getString() : String.valueOf(args[1]);
+		// a bed / respawn anchor blowing up in the wrong dimension: the 2nd part is a joke link, not a killer.
+		// Minecraft never says who blew it up, so we guess: the player next to you who just clicked (swung).
+		if (deathKey.startsWith("death.attack.badRespawnPoint")
+				|| (deathKey.equals("death.attack.explosion") && args.length <= 1)) {
+			killerName = null;
+			Entity user = guessAnchorUser(player);
+			if (user != null) {
+				killerName = user.getName().getString();
+				return user.getId();
+			}
+		}
 		for (int i = 1; i < args.length; i++) {
 			String name = args[i] instanceof Component c ? c.getString() : String.valueOf(args[i]);
 			Entity best = null;

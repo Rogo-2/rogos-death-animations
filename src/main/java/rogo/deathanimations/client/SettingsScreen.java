@@ -49,8 +49,9 @@ public class SettingsScreen extends Screen {
 	private final Map<Target, ModConfig.TargetSettings> pending = new EnumMap<>(Target.class);
 	private final Map<Target, PreviewPanel> previews = new EnumMap<>(Target.class);
 	private ModConfig.OwnDeathSettings pendingOwnDeath;
-	/** My own death tab: 0 = the death effect, 1 = camera, 2 = death screen & screen effects */
-	private int ownDeathPage = 0;
+	/** My own death tab: 4 = presets (first), 0 = the death effect, 1 = camera, 2 = death screen & screen effects, 3 = text */
+	private int ownDeathPage = 4;
+	private String lastPreset = null;
 	private int ownDeathHelpY = -1;
 	private int ownDeathEffectsLabelY = -1;
 	/** null = General tab */
@@ -125,6 +126,7 @@ public class SettingsScreen extends Screen {
 		soundHintY = -1;
 		ownDeathHelpY = -1;
 		ownDeathEffectsLabelY = -1;
+		presetsLineY = -1;
 		soundRows.clear();
 		starButtons.clear();
 		addTabs();
@@ -166,13 +168,18 @@ public class SettingsScreen extends Screen {
 		DeathStyle style = s.style;
 
 		if (target == Target.MY_DEATH) {
-			// four pages: the death effect (like the other tabs), the camera, the death screen, the big text
-			int quarter = (w - 6) / 4;
-			addPageButton("Effect", 0, x, y, quarter);
-			addPageButton("Camera", 1, x + quarter + 2, y, quarter);
-			addPageButton("Screen", 2, x + 2 * (quarter + 2), y, quarter);
-			addPageButton("Text", 3, x + 3 * (quarter + 2), y, w - 3 * (quarter + 2));
+			// five pages: presets (one click), then the details: effect, camera, screen, text
+			int fifth = (w - 8) / 5;
+			addPageButton("Presets", 4, x, y, fifth);
+			addPageButton("Effect", 0, x + (fifth + 2), y, fifth);
+			addPageButton("Camera", 1, x + 2 * (fifth + 2), y, fifth);
+			addPageButton("Screen", 2, x + 3 * (fifth + 2), y, fifth);
+			addPageButton("Text", 3, x + 4 * (fifth + 2), y, w - 4 * (fifth + 2));
 			y += ROW;
+			if (ownDeathPage == 4) {
+				initOwnDeathPresets(y);
+				return;
+			}
 			if (ownDeathPage == 1) {
 				initOwnDeathCamera(y);
 				return;
@@ -393,6 +400,41 @@ public class SettingsScreen extends Screen {
 		ownDeathHelpY = y + 4;
 	}
 
+	private void initOwnDeathPresets(int y) {
+		int x = left(), w = panelWidth();
+		// which one is on: a preset if your settings are exactly that preset, otherwise Custom
+		OwnDeathPresets.Preset on = OwnDeathPresets.matching(pending.get(Target.MY_DEATH), pendingOwnDeath);
+		lastPreset = on == null ? null : on.name();
+
+		Component customLabel = on == null
+				? Component.literal("Custom").withStyle(ChatFormatting.YELLOW) : Component.literal("Custom");
+		Button custom = this.addRenderableWidget(Button.builder(customLabel, b -> {
+			ownDeathPage = 0; // your own settings: start on the Effect page
+			this.rebuildWidgets();
+		}).bounds(x, y, w, 20).build());
+		custom.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+				"Your own settings. Changing anything on the other pages makes it Custom.")));
+		y += 22;
+		presetsLineY = y + 3; // a line between Custom and the presets
+		y += 8;
+
+		for (OwnDeathPresets.Preset preset : OwnDeathPresets.ALL) {
+			Component label = preset == on
+					? Component.literal(preset.name()).withStyle(ChatFormatting.YELLOW)
+					: Component.literal(preset.name());
+			Button button = this.addRenderableWidget(Button.builder(label, b -> {
+				preset.apply().apply(pending.get(Target.MY_DEATH), pendingOwnDeath);
+				previews.get(Target.MY_DEATH).restart(false);
+				this.rebuildWidgets();
+			}).bounds(x, y, w, 20).build());
+			button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(preset.description())));
+			y += 22;
+		}
+		ownDeathHelpY = y + 4;
+	}
+
+	private int presetsLineY = -1;
+
 	private static String percentOrOff(int value) {
 		return value == 0 ? "Off" : value + "%";
 	}
@@ -401,8 +443,6 @@ public class SettingsScreen extends Screen {
 
 	private static final String[] TEXT_PRESETS = {"ELIMINATED", "GAME OVER", "DEFEATED", "GG", "KO", "R.I.P."};
 	private static final String TEXT_OFF = "Off", TEXT_CUSTOM = "Your own";
-	private static final String[] COLOR_NAMES = {"Red", "White", "Gold", "Purple", "Aqua", "Green"};
-	private static final int[] COLOR_VALUES = {0xE02020, 0xFFFFFF, 0xFFB020, 0xA03CFF, 0x40E0FF, 0x50E050};
 
 	private void initOwnDeathText(int y) {
 		ModConfig.OwnDeathSettings o = pendingOwnDeath;
@@ -445,22 +485,49 @@ public class SettingsScreen extends Screen {
 		}));
 		y += ROW;
 
-		int colorIndex = 0;
-		for (int i = 0; i < COLOR_VALUES.length; i++) if (COLOR_VALUES[i] == (o.textColor & 0xFFFFFF)) colorIndex = i;
-		CycleButton<String> color = this.addRenderableWidget(CycleButton.builder((String c) -> Component.literal(c), COLOR_NAMES[colorIndex])
-				.withValues(COLOR_NAMES)
-				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
-					for (int i = 0; i < COLOR_NAMES.length; i++) if (COLOR_NAMES[i].equals(value)) o.textColor = COLOR_VALUES[i];
-				}));
-		color.active = textOn;
-		this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Shows after", 0, 60, 5,
+		this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Shows after", 0, 60, 5,
 				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0), () -> o.textDelayTicks, v -> o.textDelayTicks = v, () -> {
 		}));
-		y += ROW;
-
 		this.addRenderableWidget(CycleButton.builder((KillerInfo k) -> Component.literal(k.label), o.killerInfo)
 				.withValues(KillerInfo.values())
-				.create(x, y, w, 20, Component.literal("Killer info"), (button, value) -> o.killerInfo = value));
+				.create(x2, y, half, 20, Component.literal("Killer"), (button, value) -> o.killerInfo = value));
+		y += ROW;
+
+		// the same colour choice as the effects: Auto (red) / Custom (colour box + code) / Rainbow
+		CycleButton<ColorMode> colorMode = this.addRenderableWidget(CycleButton.builder((ColorMode m) -> Component.literal(m.label), o.textColorMode)
+				.withValues(ColorMode.values())
+				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
+					o.textColorMode = value;
+					this.rebuildWidgets();
+				}));
+		colorMode.active = textOn;
+		if (textOn && o.textColorMode == ColorMode.CUSTOM) {
+			hexBox = this.addRenderableWidget(new EditBox(this.font, x2, y, half, 20, Component.literal("Colour code")));
+			hexBox.setMaxLength(7);
+			hexBox.setValue(hex(o.textColor));
+			hexBox.setResponder(text -> {
+				if (updatingColor) return;
+				Integer parsed = parseHex(text);
+				if (parsed == null) return;
+				o.textColor = parsed;
+				updatingColor = true;
+				if (picker != null) picker.setColor(parsed);
+				updatingColor = false;
+			});
+			int pickerY = y + ROW;
+			int pickerHeight = Math.min(80, panelBottom() - pickerY);
+			if (pickerHeight >= 40) {
+				picker = this.addRenderableWidget(new ColorPickerWidget(x, pickerY, w, pickerHeight, o.textColor, rgb -> {
+					o.textColor = rgb;
+					if (hexBox != null) {
+						updatingColor = true;
+						hexBox.setValue(hex(rgb));
+						updatingColor = false;
+					}
+				}));
+				y = pickerY + pickerHeight - ROW;
+			}
+		}
 		y += ROW;
 		ownDeathHelpY = y + 4;
 	}
@@ -487,6 +554,9 @@ public class SettingsScreen extends Screen {
 			case OFF -> "Always shows the death screen, even where respawn is instant.";
 			case SERVER_DEFAULT -> "Follows the server: if it has instant respawn, you respawn by itself after the animation.";
 		};
+		if (presetsLineY >= 0 && ownDeathPage == 4) {
+			g.fill(left(), presetsLineY, left() + panelWidth(), presetsLineY + 2, 0xFFB4BCCC);
+		}
 		if (ownDeathEffectsLabelY >= 0 && ownDeathPage == 2) {
 			g.text(this.font, Component.literal("While you're dead:"), left(), ownDeathEffectsLabelY, WHITE);
 		}
@@ -494,8 +564,11 @@ public class SettingsScreen extends Screen {
 		String freeze = "While you're dead, everything around you freezes in place.";
 		String[] lines = switch (ownDeathPage) {
 			case 1 -> new String[]{camera, freeze, "Preview in world shows your whole death from your own eyes."};
-			case 3 -> new String[]{"Killer info shows who killed you (only when someone did: not for falls or /kill).",
-					"In the preview the killer is a stand-in Steve."};
+			case 3 -> new String[]{"Killer info shows who killed you, or what (Gravity, Lava...).",
+					"In the preview it shows you."};
+			case 4 -> new String[]{lastPreset == null ? "Pick a look with one click. Hover to see what it does."
+					: "\"" + lastPreset + "\" is on. Changing anything on the other pages makes it Custom.",
+					"Presets don't change your death screen or auto respawn."};
 			default -> new String[]{screen, "Hover the buttons for more. Preview in world shows it all."};
 		};
 		for (String line : lines) {
@@ -653,7 +726,7 @@ public class SettingsScreen extends Screen {
 			Target target = tab;
 			int px1 = previewX1(), px2 = left() + totalWidth(), y = previewY2() + 4;
 			int gap = 4, bw = (px2 - px1 - 3 * gap) / 4;
-			boolean cameraPage = target == Target.MY_DEATH && ownDeathPage != 0;
+			boolean cameraPage = target == Target.MY_DEATH && ownDeathPage != 0; // camera, screen, text, presets: whole death
 			Button here = this.addRenderableWidget(Button.builder(Component.literal("Preview here"),
 					button -> previews.get(target).restart(true)).bounds(px1, y, bw, 20).build());
 			here.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(cameraPage
@@ -672,6 +745,7 @@ public class SettingsScreen extends Screen {
 							+ "Needs some open space: near a wall the body may appear in a different spot.\n"
 							+ "Esc stops it. The settings come back by themselves.")));
 			this.addRenderableWidget(Button.builder(Component.literal("Reset tab"), button -> {
+				lastPreset = null;
 				if (target == Target.MY_DEATH && ownDeathPage != 0) pendingOwnDeath = new ModConfig.OwnDeathSettings();
 				else copyInto(ModConfig.defaultFor(target), pending.get(target));
 				pickingSound = false;

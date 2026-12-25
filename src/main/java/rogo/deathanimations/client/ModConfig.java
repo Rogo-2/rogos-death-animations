@@ -18,6 +18,11 @@ import java.util.Map;
 /** Settings, saved in config/rogos-death-animations.json. */
 public final class ModConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+	/** Settings written as text, to compare them (are these exactly a preset?) */
+	public static String asJson(Object settings) {
+		return GSON.toJson(settings);
+	}
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("rogos-death-animations.json");
 	private static ModConfig instance;
 
@@ -51,6 +56,8 @@ public final class ModConfig {
 		public TextAnimation textAnimation = TextAnimation.POP;
 		/** 0xRRGGBB */
 		public int textColor = 0xE02020;
+		/** Custom = textColor, Rainbow = colours cycling, Auto = red */
+		public ColorMode textColorMode = ColorMode.CUSTOM;
 		/** percent */
 		public int textSize = 100;
 		/** ticks after death before the text shows */
@@ -73,6 +80,7 @@ public final class ModConfig {
 			c.deathText = deathText;
 			c.textAnimation = textAnimation;
 			c.textColor = textColor;
+			c.textColorMode = textColorMode;
 			c.textSize = textSize;
 			c.textDelayTicks = textDelayTicks;
 			c.killerInfo = killerInfo;
@@ -90,6 +98,7 @@ public final class ModConfig {
 			if (deathText == null) deathText = "";
 			if (deathText.length() > 32) deathText = deathText.substring(0, 32);
 			if (textAnimation == null) textAnimation = TextAnimation.POP;
+			if (textColorMode == null) textColorMode = ColorMode.CUSTOM;
 			textSize = clamp(textSize, 50, 300);
 			textDelayTicks = clamp(textDelayTicks, 0, 60);
 			if (killerInfo == null) killerInfo = KillerInfo.NAME_AND_HEAD;

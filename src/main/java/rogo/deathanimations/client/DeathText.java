@@ -41,7 +41,12 @@ public final class DeathText {
 				case TYPE -> text = text.substring(0, (int) Math.min(text.length(), Math.floor(t * 14)));
 			}
 			if (!text.isEmpty() && scale > 0.05F) {
-				int argb = ((int) (alpha * 255) << 24) | (s.textColor & 0xFFFFFF);
+				int rgb = switch (s.textColorMode) {
+					case CUSTOM -> s.textColor & 0xFFFFFF;
+					case RAINBOW -> EffectColor.hsvToRgb((float) (t * 0.35 % 1.0), 0.85F, 1F); // colours slowly cycle
+					case AUTO -> 0xE02020;
+				};
+				int argb = ((int) (alpha * 255) << 24) | rgb;
 				g.scaledCenteredText(font, Component.literal(text).withStyle(ChatFormatting.BOLD), cx, cy, scale, argb);
 			}
 		}
@@ -80,9 +85,12 @@ public final class DeathText {
 	private record Killer(String name, PlayerSkin skin, Entity entity) {
 	}
 
-	/** Who killed you. Nobody (/kill, falling...) or the preview: you. */
+	/** Who killed you. No killer: the cause ("Gravity", "Lava"...). /kill, unknown and the preview: you. */
 	private static Killer killer() {
-		String name = WorldPreview.inPreviewDeath() ? null : DeathCamera.killerName();
+		boolean preview = WorldPreview.inPreviewDeath();
+		String name = preview ? null : DeathCamera.killerName();
+		String cause = preview ? null : DeathCamera.deathCause();
+		if (name == null && cause != null) return new Killer(cause, null, null);
 		if (name == null) {
 			AbstractClientPlayer you = Minecraft.getInstance().player;
 			if (you == null) return null;
@@ -106,12 +114,20 @@ public final class DeathText {
 				living.hasRedOverlay = false;
 				living.walkAnimationSpeed = 0F;
 			}
-			float headBlocks = 0.75F;
-			float scale = size / headBlocks;
-			float eye = entity.getEyeHeight();
-			Vector3f translation = new Vector3f(0F, eye - 0.1F, 0F); // eyes in the middle of the box
+			// tall mobs (zombie, skeleton...): zoom on the head. Small / flat ones (slime, spider...): the whole mob.
+			float height = entity.getBbHeight(), width = entity.getBbWidth();
+			boolean wholeBody = height <= 1.0F || width >= height * 0.9F;
+			float scale, centerY;
+			if (wholeBody) {
+				scale = size / (Math.max(height, width) * 1.1F);
+				centerY = height / 2F;
+			} else {
+				scale = size / 0.75F;
+				centerY = entity.getEyeHeight() - 0.1F; // eyes in the middle of the box
+			}
+			Vector3f translation = new Vector3f(0F, centerY, 0F);
 			Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
-			Quaternionf camera = new Quaternionf();
+			Quaternionf camera = new Quaternionf(); // straight from the front
 			g.entity(state, scale, translation, rotation, camera, x, y, x + size, y + size);
 		} catch (RuntimeException ignored) {
 			// some modded mob can't be drawn like this: just leave the head out
