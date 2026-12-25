@@ -46,7 +46,7 @@ public final class Corpses {
 	 * Called when the server removes an entity. Returns true if we keep it a bit longer instead.
 	 */
 	public static boolean shouldKeep(Entity entity) {
-		if (bypass || !(entity instanceof LivingEntity living)) return false;
+		if (bypass || WorldPreview.isRemoving() || !(entity instanceof LivingEntity living)) return false;
 		if (living == Minecraft.getInstance().player) return false;
 		ModConfig.TargetSettings settings = DeathStyles.settingsFor(living);
 		if (settings == null || settings.style.hidesBody) return false;

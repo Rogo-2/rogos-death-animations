@@ -1,0 +1,379 @@
+package rogo.deathanimations.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.LightningBoltRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.state.ZombieRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+//? if >=26.1 {
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.EntityTypes;
+//?} else {
+/*import net.minecraft.world.entity.EntityType;
+*///?}
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * The live preview in the settings: a player (or zombie) standing in a box, dying with the chosen settings,
+ * over and over. The particles are drawn by hand, because real game particles only exist in a world.
+ */
+public final class PreviewPanel {
+	private static final int IDLE_TICKS = 6;    // standing alive before dying
+	private static final int AFTER_TICKS = 20;  // pause after, before it goes back to standing
+	private static final int LIGHTNING_TICKS = 8;
+	private static final int FULL_BRIGHT = 15728880;
+
+	private static final class Particle {
+		EffectRecipe.Kind kind;
+		double x, y, vx, vy; // blocks, relative to the body's feet
+		int age, life, color;
+		float size;          // blocks
+	}
+
+	private final ModConfig.TargetSettings settings;
+	private final boolean zombie;
+	private final Random random = new Random();
+	private final List<Particle> particles = new ArrayList<>();
+	private long startNanos = System.nanoTime();
+	private int lastTick = -1;
+	private boolean soundsThisLoop = false;
+	private boolean playing = false;
+	private int lightningUntil = -1;
+	private long boltSeed = 0L;
+
+	public PreviewPanel(ModConfig.TargetSettings settings, boolean zombie) {
+		this.settings = settings;
+		this.zombie = zombie;
+	}
+
+	/**
+	 * true = play the animation once, with sound (the Preview button).
+	 * false = stop and just stand there (when a setting changes).
+	 */
+	public void restart(boolean play) {
+		startNanos = System.nanoTime();
+		lastTick = -1;
+		particles.clear();
+		lightningUntil = -1;
+		soundsThisLoop = play;
+		playing = play;
+	}
+
+	private float timeTicks() {
+		return (System.nanoTime() - startNanos) / 50_000_000F; // 20 ticks per second
+	}
+
+	private int deathEndTick() {
+		return IDLE_TICKS + (settings.style.hidesBody ? 0 : settings.durationTicks);
+	}
+
+	private int loopLength() {
+		return deathEndTick() + AFTER_TICKS + (settings.style.hidesBody ? 20 : 0);
+	}
+
+	private float bodyHeight() {
+		return zombie ? 1.95F : 1.8F;
+	}
+
+	// ------------------------------------------------------------ simulation
+
+	private void tickTo(int tick) {
+		while (lastTick < tick) {
+			lastTick++;
+			if (lastTick == IDLE_TICKS) onStart();
+			if (lastTick == deathEndTick() && !settings.style.hidesBody) onEnd();
+			for (Iterator<Particle> it = particles.iterator(); it.hasNext(); ) {
+				Particle p = it.next();
+				if (++p.age >= p.life) {
+					it.remove();
+					continue;
+				}
+				p.x += p.vx;
+				p.y += p.vy;
+				double[] fg = physics(p.kind);
+				p.vx *= fg[0];
+				p.vy = p.vy * fg[0] - fg[1];
+			}
+		}
+	}
+
+	private void onStart() {
+		EffectRecipe.Effect effect = EffectRecipe.start(settings);
+		spawn(effect, bodyHeight() / 2);
+		sounds(effect);
+		if (settings.style == DeathStyle.LIGHTNING) {
+			lightningUntil = IDLE_TICKS + LIGHTNING_TICKS;
+			boltSeed = random.nextLong(); // a new bolt shape every time
+			if (soundsThisLoop && settings.soundMode == SoundMode.DEFAULT) {
+				playUi(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.35F, 0.9F);
+				playUi(SoundEvents.LIGHTNING_BOLT_IMPACT, 0.5F, 1.0F);
+			}
+		}
+	}
+
+	private void onEnd() {
+		EffectRecipe.Effect effect = EffectRecipe.end(settings);
+		double y = bodyHeight() / 2 + (settings.style == DeathStyle.LAUNCH ? EffectRecipe.launchOffset(settings, 1F) : 0);
+		spawn(effect, y);
+		sounds(effect);
+		soundsThisLoop = false; // only the first loop after pressing Preview has sound
+	}
+
+	private void spawn(EffectRecipe.Effect effect, double centerY) {
+		for (EffectRecipe.Burst burst : effect.bursts()) {
+			for (int i = 0; i < burst.count(); i++) {
+				double[] v = DeathEffects.randomDirection(burst.speed());
+				Particle p = new Particle();
+				p.kind = burst.kind();
+				p.x = 0;
+				p.y = centerY;
+				// dust gets half speed in the world too (see DeathEffects), so it spreads the same here
+				double factor = burst.kind() == EffectRecipe.Kind.DUST || burst.kind() == EffectRecipe.Kind.SPARK ? 0.5 : 1.0;
+				p.vx = (v[0] + v[2] * 0.35) * factor; // a bit of the depth movement shows sideways
+				p.vy = v[1] * factor;
+				p.life = lifeFor(burst.kind());
+				p.size = baseSize(burst.kind()) * burst.size();
+				p.color = colorFor(burst.kind());
+				if (burst.kind() == EffectRecipe.Kind.POOF) {
+					p.x = (random.nextDouble() - 0.5) * 0.8;
+					p.y = random.nextDouble() * bodyHeight();
+				}
+				particles.add(p);
+			}
+		}
+	}
+
+	private void sounds(EffectRecipe.Effect effect) {
+		if (!soundsThisLoop) return;
+		for (EffectRecipe.Sound sound : effect.sounds()) playUi(sound.event(), Math.min(1F, sound.volume()), sound.pitch());
+	}
+
+	static void playUi(SoundEvent sound, float volume, float pitch) {
+		Minecraft.getInstance().getSoundManager().play(uiSound(sound, volume, pitch));
+	}
+
+	private static SimpleSoundInstance lastListSound;
+
+	/** For the sound list: stops the sound you clicked before, so only one plays at a time. */
+	static void playOnly(SoundEvent sound, float volume, float pitch) {
+		stopListSound();
+		lastListSound = uiSound(sound, volume, pitch);
+		Minecraft.getInstance().getSoundManager().play(lastListSound);
+	}
+
+	static void stopListSound() {
+		if (lastListSound != null) Minecraft.getInstance().getSoundManager().stop(lastListSound);
+		lastListSound = null;
+	}
+
+	private static SimpleSoundInstance uiSound(SoundEvent sound, float volume, float pitch) {
+		//? if >=26.1 {
+		return SimpleSoundInstance.forUI(Holder.direct(sound), pitch, volume);
+		//?} else {
+		/*return SimpleSoundInstance.forUI(sound, pitch, volume);
+		*///?}
+	}
+
+	/** {friction, gravity} per tick, roughly like the real particles */
+	private static double[] physics(EffectRecipe.Kind kind) {
+		return switch (kind) {
+			case DUST, SPARK -> new double[]{0.96, 0.0};
+			case CRIT -> new double[]{0.75, 0.02};
+			case END_ROD -> new double[]{0.91, 0.0};
+			case PORTAL -> new double[]{0.88, 0.0};
+			case TOTEM -> new double[]{0.92, 0.012};
+			case FIREWORK -> new double[]{0.91, 0.01};
+			case EXPLOSION -> new double[]{0.0, 0.0};
+			case POOF -> new double[]{0.9, -0.004}; // rises
+		};
+	}
+
+	private int lifeFor(EffectRecipe.Kind kind) {
+		return switch (kind) {
+			case DUST -> 20 + random.nextInt(18);
+			case SPARK -> 24 + random.nextInt(20);
+			case CRIT -> 10 + random.nextInt(6);
+			case END_ROD -> 28 + random.nextInt(20);
+			case PORTAL -> 20 + random.nextInt(10);
+			case TOTEM -> 30 + random.nextInt(22);
+			case FIREWORK -> 22 + random.nextInt(16);
+			case EXPLOSION -> 10;
+			case POOF -> 14 + random.nextInt(6);
+		};
+	}
+
+	private static float baseSize(EffectRecipe.Kind kind) {
+		return switch (kind) {
+			case DUST -> 0.22F;
+			case SPARK -> 0.2F;
+			case CRIT, END_ROD, PORTAL -> 0.2F;
+			case FIREWORK -> 0.16F;
+			case TOTEM -> 0.2F;
+			case EXPLOSION -> 2.2F;
+			case POOF -> 0.35F;
+		};
+	}
+
+	/** The picture the real particle shows at this point of its life (they shrink / sparkle / fade). */
+	private static String spriteName(EffectRecipe.Kind kind, float age) {
+		int frame8 = Math.min(7, (int) (age * 8));
+		return switch (kind) {
+			case DUST, SPARK, POOF -> "generic_" + (7 - frame8);
+			case PORTAL -> "generic_" + frame8;
+			case END_ROD, TOTEM -> "glitter_" + (7 - frame8);
+			case FIREWORK -> "spark_" + (7 - frame8);
+			case CRIT -> "critical_hit";
+			case EXPLOSION -> "explosion_" + Math.min(15, (int) (age * 16));
+		};
+	}
+
+	private static float zoom() {
+		return ModConfig.get().previewZoom / 100F;
+	}
+
+	private int colorFor(EffectRecipe.Kind kind) {
+		return switch (kind) {
+			case DUST -> EffectColor.pick(settings, random);
+			case SPARK -> EffectColor.lighten(EffectColor.pick(settings, random), 0.55F);
+			case CRIT -> 0xFFF4D8;
+			case END_ROD, FIREWORK -> 0xFFFFFF;
+			case PORTAL -> 0xB060FF;
+			case TOTEM -> new int[]{0x8BE04A, 0xE6E24A, 0x55C846}[random.nextInt(3)];
+			case EXPLOSION -> 0xE6E6E6;
+			case POOF -> 0xE4E4E4;
+		};
+	}
+
+	// ------------------------------------------------------------ drawing
+
+	public void render(Gfx g, int x1, int y1, int x2, int y2) {
+		float time = playing ? timeTicks() : 0F;
+		if (playing && time >= loopLength()) {
+			// done: back to standing until Preview is pressed again
+			restart(false);
+			time = 0F;
+		}
+		if (playing) tickTo((int) time);
+
+		// background: dark sky fading to a lighter ground
+		g.gradient(x1, y1, x2, y2, 0xFF141820, 0xFF2A3140);
+		int w = x2 - x1, h = y2 - y1;
+		int centerX = x1 + w / 2;
+		float pixelsPerBlock = h * 0.24F / 1.8F * zoom(); // at 100% the body is about a quarter of the box
+		int feetY = y1 + Math.round(h * 0.74F);
+		g.fill(x1, feetY, x2, y2, 0xFF2E3A2A); // ground
+		g.fill(x1, feetY, x2, feetY + 1, 0xFF3F5238);
+
+		g.clip(x1, y1, x2, y2);
+
+		// lightning flash + bolt
+		if (lastTick >= IDLE_TICKS && lastTick < lightningUntil) {
+			float fade = 1F - (time - IDLE_TICKS) / LIGHTNING_TICKS;
+			int flashAlpha = (int) (Math.max(0, fade) * 110);
+			g.fill(x1, y1, x2, y2, (flashAlpha << 24) | 0xDDE6FF);
+			int boltAge = lastTick - IDLE_TICKS;
+			if (boltAge < 6 && boltAge != 2) drawBolt(g, x1, y1, x2, y2, feetY); // flickers like the real one
+		}
+
+		// the body
+		float deathTime = time - IDLE_TICKS;
+		boolean dead = deathTime >= 0;
+		boolean bodyVisible = !dead || (!settings.style.hidesBody && time < deathEndTick());
+		if (bodyVisible) {
+			LivingEntityRenderState state = createState(time);
+			StylePose.apply(state, settings, dead ? deathTime : 0F);
+			double launch = settings.style == DeathStyle.LAUNCH && dead
+					? EffectRecipe.launchOffset(settings, Math.min(1F, deathTime / settings.durationTicks)) : 0;
+			// the model is centred on the box; move it down so the feet stand on the ground line, and up for Launch
+			float offsetBlocks = (feetY - (y1 + h / 2F)) / pixelsPerBlock - bodyHeight() / 2F;
+			Vector3f translation = new Vector3f(0F, bodyHeight() / 2F + offsetBlocks - (float) launch, 0F);
+			Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+			Quaternionf camera = new Quaternionf().rotateX((float) Math.toRadians(-8));
+			rotation.mul(camera);
+			g.entity(state, pixelsPerBlock, translation, rotation, camera, x1, y1, x2, y2);
+		}
+
+		// particles: Minecraft's own particle pictures, animated the same way as in the game
+		TextureAtlas atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES);
+		for (Particle p : particles) {
+			float age = (float) p.age / p.life;
+			float lifeLeft = 1F - age;
+			int alpha = p.kind == EffectRecipe.Kind.END_ROD || p.kind == EffectRecipe.Kind.POOF
+					? (int) (Math.min(1F, lifeLeft * 2F) * 255) : 255;
+			int size = Math.max(2, Math.round(p.size * pixelsPerBlock));
+			int px = centerX + (int) Math.round(p.x * pixelsPerBlock);
+			int py = feetY - (int) Math.round(p.y * pixelsPerBlock);
+			TextureAtlasSprite sprite = atlas.getSprite(Identifier.withDefaultNamespace(spriteName(p.kind, age)));
+			g.sprite(sprite, px - size / 2, py - size / 2, size, size, (alpha << 24) | p.color);
+		}
+
+		g.endClip();
+
+	}
+
+	/** Draws Minecraft's own lightning bolt (the real model, not a drawing), smaller so the zigzag fits. */
+	private void drawBolt(Gfx g, int x1, int y1, int x2, int y2, int feetY) {
+		LightningBoltRenderState bolt = new LightningBoltRenderState();
+		//? if >=26.1 {
+		bolt.entityType = EntityTypes.LIGHTNING_BOLT;
+		//?} else {
+		/*bolt.entityType = EntityType.LIGHTNING_BOLT;
+		*///?}
+		bolt.seed = boltSeed;
+		bolt.lightCoords = FULL_BRIGHT;
+		float scale = (y2 - y1) / 16F * zoom(); // about 16 blocks of the bolt fit in the box at 100%
+		float centerY = y1 + (y2 - y1) / 2F;
+		Vector3f translation = new Vector3f(0F, (feetY - centerY) / scale, 0F); // bolt hits the ground at the feet
+		Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+		Quaternionf camera = new Quaternionf().rotateX((float) Math.toRadians(-8));
+		rotation.mul(camera);
+		g.entity(bolt, scale, translation, rotation, camera, x1, y1, x2, y2);
+	}
+
+	private LivingEntityRenderState createState(float time) {
+		LivingEntityRenderState state;
+		if (zombie) {
+			ZombieRenderState z = new ZombieRenderState();
+			//? if >=26.1 {
+			z.entityType = EntityTypes.ZOMBIE;
+			//?} else {
+			/*z.entityType = EntityType.ZOMBIE;
+			*///?}
+			state = z;
+		} else {
+			AvatarRenderState p = new AvatarRenderState();
+			Minecraft mc = Minecraft.getInstance();
+			p.skin = mc.player != null ? mc.player.getSkin() : DefaultPlayerSkin.getDefaultSkin();
+			p.showHat = p.showJacket = p.showLeftPants = p.showRightPants = p.showLeftSleeve = p.showRightSleeve = true;
+			state = p;
+		}
+		state.boundingBoxHeight = bodyHeight();
+		state.boundingBoxWidth = 0.6F;
+		state.scale = 1F;
+		state.lightCoords = FULL_BRIGHT;
+		state.ageInTicks = time;
+		state.bodyRot = 180F + 25F; // turned a little, so it doesn't look flat
+		state.yRot = 0F;
+		state.xRot = 0F;
+		return state;
+	}
+
+	public Component title() {
+		return Component.literal(zombie ? "Preview (zombie)" : "Preview");
+	}
+}

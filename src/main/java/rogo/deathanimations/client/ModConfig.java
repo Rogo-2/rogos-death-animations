@@ -10,7 +10,9 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /** Settings, saved in config/rogos-death-animations.json. */
@@ -31,6 +33,20 @@ public final class ModConfig {
 		public boolean stopInPlace = true;
 		/** how long the body stays before it disappears */
 		public int durationTicks = VANILLA_DURATION_TICKS;
+		public ColorMode colorMode = ColorMode.AUTO;
+		/** 0xRRGGBB, used when colorMode is CUSTOM */
+		public int color = 0xA03CFF;
+		/** percent: 0 to 300 */
+		public int particleAmount = 100;
+		/** percent: 25 to 300 */
+		public int particleSpeed = 100;
+		/** percent: 25 to 300. Particle size, how far they spread, how high Launch goes */
+		public int effectSize = 100;
+		/** percent: 0 to 200 */
+		public int soundVolume = 100;
+		/** DEFAULT = the style's own sounds, CUSTOM = customSound instead */
+		public SoundMode soundMode = SoundMode.DEFAULT;
+		public String customSound = SoundList.DEFAULT_CUSTOM;
 
 		public TargetSettings() {
 		}
@@ -40,25 +56,52 @@ public final class ModConfig {
 		}
 
 		public TargetSettings copy() {
-			TargetSettings copy = new TargetSettings(style);
-			copy.stopInPlace = stopInPlace;
-			copy.durationTicks = durationTicks;
-			return copy;
+			TargetSettings c = new TargetSettings(style);
+			c.stopInPlace = stopInPlace;
+			c.durationTicks = durationTicks;
+			c.colorMode = colorMode;
+			c.color = color;
+			c.particleAmount = particleAmount;
+			c.particleSpeed = particleSpeed;
+			c.effectSize = effectSize;
+			c.soundVolume = soundVolume;
+			c.soundMode = soundMode;
+			c.customSound = customSound;
+			return c;
+		}
+
+		void fix() {
+			if (style == null) style = DeathStyle.VANILLA;
+			if (colorMode == null) colorMode = ColorMode.AUTO;
+			if (soundMode == null) soundMode = SoundMode.DEFAULT;
+			if (customSound == null || customSound.isBlank()) customSound = SoundList.DEFAULT_CUSTOM;
+			durationTicks = clamp(durationTicks, MIN_DURATION_TICKS, MAX_DURATION_TICKS);
+			particleAmount = clamp(particleAmount, 0, 300);
+			particleSpeed = clamp(particleSpeed, 25, 300);
+			effectSize = clamp(effectSize, 25, 300);
+			soundVolume = clamp(soundVolume, 0, 200);
 		}
 	}
 
 	public boolean enabled = true;
-	/** colour of the particles for Explode, Crystal Shatter and Launch */
-	public EffectColor effectColor = EffectColor.AUTO;
+	/** percent, how zoomed in the settings preview is (and how close the in-world preview stands) */
+	public int previewZoom = 100;
+	/** sound ids you starred in the sound list */
+	public List<String> favoriteSounds = new ArrayList<>();
 	public Map<Target, TargetSettings> targets = defaults();
+
+	public static TargetSettings defaultFor(Target target) {
+		return new TargetSettings(target == Target.MY_KILLS ? DeathStyle.FADE : DeathStyle.VANILLA);
+	}
 
 	private static Map<Target, TargetSettings> defaults() {
 		Map<Target, TargetSettings> map = new EnumMap<>(Target.class);
-		map.put(Target.MY_KILLS, new TargetSettings(DeathStyle.FADE));
-		map.put(Target.OTHER_PLAYERS, new TargetSettings(DeathStyle.VANILLA));
-		map.put(Target.MY_DEATH, new TargetSettings(DeathStyle.VANILLA));
-		map.put(Target.MOBS, new TargetSettings(DeathStyle.VANILLA));
+		for (Target target : Target.values()) map.put(target, defaultFor(target));
 		return map;
+	}
+
+	private static int clamp(int value, int min, int max) {
+		return Math.max(min, Math.min(max, value));
 	}
 
 	public TargetSettings settingsFor(Target target) {
@@ -80,18 +123,18 @@ public final class ModConfig {
 				DeathAnimations.LOGGER.warn("Couldn't read the config, using defaults", e);
 			}
 		}
-		// fill in anything missing or broken (new targets in an update, or a hand-edited file)
+		// fill in anything missing or broken (new settings in an update, or a hand-edited file)
 		Map<Target, TargetSettings> fixed = defaults();
 		if (instance.targets != null) {
 			instance.targets.forEach((target, settings) -> {
 				if (target == null || settings == null) return;
-				if (settings.style == null) settings.style = DeathStyle.VANILLA;
-				settings.durationTicks = Math.max(MIN_DURATION_TICKS, Math.min(MAX_DURATION_TICKS, settings.durationTicks));
+				settings.fix();
 				fixed.put(target, settings);
 			});
 		}
 		instance.targets = fixed;
-		if (instance.effectColor == null) instance.effectColor = EffectColor.AUTO;
+		instance.previewZoom = clamp(instance.previewZoom, 40, 250);
+		if (instance.favoriteSounds == null) instance.favoriteSounds = new ArrayList<>();
 	}
 
 	public static void save() {

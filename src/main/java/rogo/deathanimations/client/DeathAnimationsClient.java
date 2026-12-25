@@ -22,6 +22,7 @@ public class DeathAnimationsClient implements ClientModInitializer {
 			KillTracker.tick();
 			FrozenPoses.tick();
 			Corpses.tick();
+			WorldPreview.tick();
 			if (openSettings) {
 				openSettings = false;
 				Screens.open(new SettingsScreen(null));

@@ -14,6 +14,8 @@ public final class DeathStyles {
 
 	/** The settings for this entity's death, or null if it isn't dying (or the mod is off). */
 	public static ModConfig.TargetSettings settingsFor(LivingEntity entity) {
+		ModConfig.TargetSettings preview = WorldPreview.settingsFor(entity);
+		if (preview != null) return isDying(entity) ? preview : null; // the in-world preview body
 		ModConfig config = ModConfig.get();
 		if (!config.enabled || !isDying(entity)) return null;
 		return config.settingsFor(targetOf(entity));

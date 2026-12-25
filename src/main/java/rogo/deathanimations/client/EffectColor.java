@@ -1,34 +1,65 @@
 package rogo.deathanimations.client;
 
-/** Colour of the particles for Explode and Crystal Shatter. */
-public enum EffectColor {
-	AUTO("Auto", -1),
-	RED("Red", 0xD01818),
-	ORANGE("Orange", 0xFF8A1E),
-	GOLD("Gold", 0xFFD02A),
-	GREEN("Green", 0x3CE046),
-	AQUA("Aqua", 0x3CE6E6),
-	BLUE("Blue", 0x3C64FF),
-	PURPLE("Purple", 0xA03CFF),
-	PINK("Pink", 0xFF5AC8),
-	WHITE("White", 0xF0F0F0),
-	RAINBOW("Rainbow", -1);
+import java.util.Random;
 
-	public final String label;
-	private final int rgb;
-
-	EffectColor(String label, int rgb) {
-		this.label = label;
-		this.rgb = rgb;
+/** Picks particle colours from a target's colour settings. */
+public final class EffectColor {
+	private EffectColor() {
 	}
 
-	/** The colour for one particle. Auto uses each style's own colour, Rainbow picks a new one every time. */
-	public int pick(DeathStyle style, java.util.Random random) {
-		if (this == RAINBOW) return java.awt.Color.HSBtoRGB(random.nextFloat(), 0.85F, 1F) & 0xFFFFFF;
-		if (this == AUTO) {
-			if (style == DeathStyle.CRYSTAL_SHATTER) return random.nextBoolean() ? 0xB040FF : 0xFF60D0;
-			return random.nextBoolean() ? 0xB01010 : 0x701010; // Explode: dark red bits
+	/** The colour for one particle (0xRRGGBB). */
+	public static int pick(ModConfig.TargetSettings settings, Random random) {
+		return switch (settings.colorMode) {
+			case CUSTOM -> settings.color & 0xFFFFFF;
+			case RAINBOW -> hsvToRgb(random.nextFloat(), 0.85F, 1F);
+			case AUTO -> switch (settings.style) {
+				case CRYSTAL_SHATTER -> random.nextBoolean() ? 0xB040FF : 0xFF60D0;
+				case LAUNCH -> random.nextBoolean() ? 0xFFD02A : 0xFF8A1E;
+				default -> random.nextBoolean() ? 0xB01010 : 0x701010; // Explode: dark red bits
+			};
+		};
+	}
+
+	/** hue, saturation, value from 0 to 1 -> 0xRRGGBB */
+	/** Mixes a colour towards white. amount 0 = same colour, 1 = white. */
+	public static int lighten(int rgb, float amount) {
+		int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+		r += Math.round((255 - r) * amount);
+		g += Math.round((255 - g) * amount);
+		b += Math.round((255 - b) * amount);
+		return (r << 16) | (g << 8) | b;
+	}
+
+	public static int hsvToRgb(float hue, float saturation, float value) {
+		float h = (hue - (float) Math.floor(hue)) * 6F;
+		int sector = (int) h;
+		float f = h - sector;
+		float p = value * (1F - saturation);
+		float q = value * (1F - f * saturation);
+		float t = value * (1F - (1F - f) * saturation);
+		float r, g, b;
+		switch (sector) {
+			case 0 -> { r = value; g = t; b = p; }
+			case 1 -> { r = q; g = value; b = p; }
+			case 2 -> { r = p; g = value; b = t; }
+			case 3 -> { r = p; g = q; b = value; }
+			case 4 -> { r = t; g = p; b = value; }
+			default -> { r = value; g = p; b = q; }
 		}
-		return rgb;
+		return ((int) (r * 255F + 0.5F) << 16) | ((int) (g * 255F + 0.5F) << 8) | (int) (b * 255F + 0.5F);
+	}
+
+	/** 0xRRGGBB -> {hue, saturation, value}, each 0 to 1 */
+	public static float[] rgbToHsv(int rgb) {
+		float r = ((rgb >> 16) & 0xFF) / 255F, g = ((rgb >> 8) & 0xFF) / 255F, b = (rgb & 0xFF) / 255F;
+		float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+		float delta = max - min;
+		float hue;
+		if (delta == 0) hue = 0;
+		else if (max == r) hue = ((g - b) / delta) / 6F;
+		else if (max == g) hue = ((b - r) / delta + 2F) / 6F;
+		else hue = ((r - g) / delta + 4F) / 6F;
+		if (hue < 0) hue += 1F;
+		return new float[]{hue, max == 0 ? 0 : delta / max, max};
 	}
 }

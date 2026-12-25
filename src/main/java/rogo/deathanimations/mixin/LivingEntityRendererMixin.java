@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import rogo.deathanimations.client.DeathEffects;
+import rogo.deathanimations.client.EffectRecipe;
+import rogo.deathanimations.client.StylePose;
 import rogo.deathanimations.client.DeathRenderState;
 import rogo.deathanimations.client.DeathStyle;
 import rogo.deathanimations.client.DeathStyles;
@@ -37,27 +38,14 @@ public abstract class LivingEntityRendererMixin {
 		}
 
 		DeathStyle style = settings.style;
-		extra.rda$setStyle(style);
-		extra.rda$setProgress(Math.min(1F, Math.max(0F, state.deathTime / settings.durationTicks)));
+		boolean dying = state.deathTime > 0F || DeathStyles.isDying(entity);
+		float progress = StylePose.apply(state, settings, dying ? Math.max(state.deathTime, 0F) : 0F);
 
-		if (style == DeathStyle.VANILLA && state.deathTime > 0F) {
-			// Stretch the falling-over animation (normally 1 second) to the chosen duration.
-			// Minecraft's tilt uses sqrt(deathTime - 1), so deathTime must never drop below 1,
-			// otherwise the rotation becomes "not a number" and the model isn't drawn at all.
-			state.deathTime = 1F + (state.deathTime - 1F) * ModConfig.VANILLA_DURATION_TICKS / settings.durationTicks;
-		}
-		if (style.upright) {
-			state.deathTime = 0F;          // no falling-over tilt
-			state.hasRedOverlay = false;   // no red damage flash
-			state.walkAnimationSpeed = 0F; // legs stop moving
-		}
 		if (settings.stopInPlace && !style.hidesBody) {
 			FrozenPoses.apply(entity, state, style == DeathStyle.FREEZE);
 		}
 		if (style == DeathStyle.LAUNCH) {
-			float progress = extra.rda$getProgress();
-			state.y += DeathEffects.launchOffset(progress); // shoots up, faster and faster
-			state.bodyRot += progress * progress * 1080F;   // and spins
+			state.y += EffectRecipe.launchOffset(settings, progress); // shoots up, faster and faster
 		}
 	}
 
