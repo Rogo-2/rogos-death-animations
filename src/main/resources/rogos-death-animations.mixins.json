@@ -3,6 +3,12 @@
 	"package": "rogo.deathanimations.mixin",
 	"compatibilityLevel": "${java}",
 	"client": [
+		"ClientLevelMixin",
+		"EntityRendererMixin",
+		"LivingEntityMixin",
+		"LivingEntityRendererMixin",
+		"LivingEntityRenderStateMixin",
+		"MultiPlayerGameModeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
