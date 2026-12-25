@@ -36,6 +36,25 @@ public final class SoundList {
 	/** A to Z by the name shown in the list ("Amethyst block break", "Anvil land", ...) */
 	public static final Comparator<String> BY_NAME = Comparator.comparing((String id) -> pretty(id).toLowerCase(Locale.ROOT));
 
+	/** Sounds that come with the mod (Kenney.nl, CC0). */
+	private static final String[] EXTRA = {
+			"confirm_1", "confirm_2", "confirm_3", "confirm_4", "power_up_1", "power_up_2", "power_up_3", "power_up_4",
+			"zap_up", "zap_down", "zap_two_tone", "zap", "phaser_up", "phaser_down", "three_tone", "two_tone",
+			"low_three_tone", "laser_retro", "laser_big", "laser_small", "explosion_crunch", "explosion_long",
+			"explosion_deep", "force_field", "metal_hit_1", "metal_hit_2", "glass_tap", "bong", "whoosh_up", "space_junk"
+	};
+	private static List<String> extra;
+
+	public static List<String> extra() {
+		if (extra == null) {
+			List<String> list = new ArrayList<>();
+			for (String name : EXTRA) list.add("rogos-death-animations:extra." + name);
+			list.sort(BY_NAME);
+			extra = list;
+		}
+		return extra;
+	}
+
 	private static List<String> all;
 	private static List<String> suggested;
 
@@ -78,7 +97,9 @@ public final class SoundList {
 			text.append(parts[i].replace('_', ' '));
 		}
 		String result = text.isEmpty() ? path : Character.toUpperCase(text.charAt(0)) + text.substring(1);
-		if (parsed != null && !parsed.getNamespace().equals("minecraft")) result = parsed.getNamespace() + ": " + result;
+		if (parsed != null && !parsed.getNamespace().equals("minecraft") && !parsed.getNamespace().equals("rogos-death-animations")) {
+			result = parsed.getNamespace() + ": " + result;
+		}
 		return result;
 	}
 

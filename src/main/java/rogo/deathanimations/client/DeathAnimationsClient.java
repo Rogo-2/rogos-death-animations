@@ -17,6 +17,7 @@ public class DeathAnimationsClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ModConfig.load();
+		MySounds.build(); // your own sounds, ready before Minecraft loads its resources
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			KillTracker.tick();

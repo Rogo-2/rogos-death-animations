@@ -36,7 +36,7 @@ public class SettingsScreen extends Screen {
 	private static final int MARGIN = 10;
 
 	private enum SoundCategory {
-		SUGGESTED("Suggested"), ALL("All sounds"), OWN("My sounds"), FAVORITES("Favorites");
+		SUGGESTED("Suggested"), EXTRA("Extra"), ALL("Minecraft"), OWN("My sounds"), FAVORITES("Favorites");
 		final String label;
 
 		SoundCategory(String label) {
@@ -66,6 +66,7 @@ public class SettingsScreen extends Screen {
 
 	// sound list
 	private boolean pickingSound = false;
+	private int ownListTop = 0;
 	private SoundCategory soundCategory = SoundCategory.SUGGESTED;
 	private String search = "";
 	private int scroll = 0;
@@ -625,6 +626,24 @@ public class SettingsScreen extends Screen {
 		}
 		y += ROW + 2;
 
+		// My sounds: open the folder, and reload after adding / removing files
+		if (soundCategory == SoundCategory.OWN) {
+			int half = half();
+			Button open = this.addRenderableWidget(Button.builder(Component.literal("Open folder"), b -> MySounds.openFolder())
+					.bounds(x, y, half, 20).build());
+			open.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+					"Put your .ogg sound files in this folder, then press Reload.")));
+			Button reload = this.addRenderableWidget(Button.builder(Component.literal("Reload my sounds"), b -> {
+				MySounds.buildAndReload();
+				scroll = 0;
+				refreshSoundRows();
+			}).bounds(x + half + 4, y, half, 20).build());
+			reload.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+					"Loads the files from the folder (a few seconds of loading, like F3+T).")));
+			y += ROW;
+			ownListTop = y;
+		}
+
 		// the list
 		int rows = Math.max(1, (panelBottom() - y) / LIST_ROW);
 		for (int i = 0; i < rows; i++) {
@@ -673,7 +692,8 @@ public class SettingsScreen extends Screen {
 		List<String> source = switch (soundCategory) {
 			case SUGGESTED -> SoundList.suggested();
 			case ALL -> SoundList.all();
-			case OWN -> List.of();
+			case EXTRA -> SoundList.extra();
+			case OWN -> MySounds.ids();
 			case FAVORITES -> ModConfig.get().favoriteSounds;
 		};
 		shownSounds = new ArrayList<>();
@@ -888,10 +908,16 @@ public class SettingsScreen extends Screen {
 	private void drawSoundListExtras(Gfx g) {
 		int listTop = TOP + 2 * ROW + 2;
 		int x2 = left() + panelWidth();
-		if (soundCategory == SoundCategory.OWN) {
-			int y = listTop + 6;
-			g.text(this.font, Component.literal("Your own sound files (.ogg)"), left(), y, WHITE);
-			g.text(this.font, Component.literal("are coming in the next update."), left(), y + 12, GREY);
+		if (soundCategory == SoundCategory.OWN && shownSounds.isEmpty() && search.isBlank()) {
+			int y = ownListTop + 6;
+			String[] lines = {"No sounds of your own yet.",
+					"1. Press Open folder and put .ogg files in it.",
+					"2. Press Reload my sounds.",
+					"Only .ogg works (Audacity can convert mp3/wav).",
+					"Sounds you add are only on your computer."};
+			for (int i = 0; i < lines.length; i++) {
+				g.text(this.font, Component.literal(lines[i]), left(), y + i * 12, i == 0 ? WHITE : GREY);
+			}
 			return;
 		}
 		if (shownSounds.isEmpty() && soundCategory == SoundCategory.FAVORITES && search.isBlank()) {

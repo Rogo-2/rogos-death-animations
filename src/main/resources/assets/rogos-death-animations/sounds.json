@@ -1,0 +1,152 @@
+{
+  "extra.confirm_1": {
+    "sounds": [
+      "rogos-death-animations:extra/confirm_1"
+    ]
+  },
+  "extra.confirm_2": {
+    "sounds": [
+      "rogos-death-animations:extra/confirm_2"
+    ]
+  },
+  "extra.confirm_3": {
+    "sounds": [
+      "rogos-death-animations:extra/confirm_3"
+    ]
+  },
+  "extra.confirm_4": {
+    "sounds": [
+      "rogos-death-animations:extra/confirm_4"
+    ]
+  },
+  "extra.power_up_1": {
+    "sounds": [
+      "rogos-death-animations:extra/power_up_1"
+    ]
+  },
+  "extra.power_up_2": {
+    "sounds": [
+      "rogos-death-animations:extra/power_up_2"
+    ]
+  },
+  "extra.power_up_3": {
+    "sounds": [
+      "rogos-death-animations:extra/power_up_3"
+    ]
+  },
+  "extra.power_up_4": {
+    "sounds": [
+      "rogos-death-animations:extra/power_up_4"
+    ]
+  },
+  "extra.zap_up": {
+    "sounds": [
+      "rogos-death-animations:extra/zap_up"
+    ]
+  },
+  "extra.zap_down": {
+    "sounds": [
+      "rogos-death-animations:extra/zap_down"
+    ]
+  },
+  "extra.zap_two_tone": {
+    "sounds": [
+      "rogos-death-animations:extra/zap_two_tone"
+    ]
+  },
+  "extra.zap": {
+    "sounds": [
+      "rogos-death-animations:extra/zap"
+    ]
+  },
+  "extra.phaser_up": {
+    "sounds": [
+      "rogos-death-animations:extra/phaser_up"
+    ]
+  },
+  "extra.phaser_down": {
+    "sounds": [
+      "rogos-death-animations:extra/phaser_down"
+    ]
+  },
+  "extra.three_tone": {
+    "sounds": [
+      "rogos-death-animations:extra/three_tone"
+    ]
+  },
+  "extra.two_tone": {
+    "sounds": [
+      "rogos-death-animations:extra/two_tone"
+    ]
+  },
+  "extra.low_three_tone": {
+    "sounds": [
+      "rogos-death-animations:extra/low_three_tone"
+    ]
+  },
+  "extra.laser_retro": {
+    "sounds": [
+      "rogos-death-animations:extra/laser_retro"
+    ]
+  },
+  "extra.laser_big": {
+    "sounds": [
+      "rogos-death-animations:extra/laser_big"
+    ]
+  },
+  "extra.laser_small": {
+    "sounds": [
+      "rogos-death-animations:extra/laser_small"
+    ]
+  },
+  "extra.explosion_crunch": {
+    "sounds": [
+      "rogos-death-animations:extra/explosion_crunch"
+    ]
+  },
+  "extra.explosion_long": {
+    "sounds": [
+      "rogos-death-animations:extra/explosion_long"
+    ]
+  },
+  "extra.explosion_deep": {
+    "sounds": [
+      "rogos-death-animations:extra/explosion_deep"
+    ]
+  },
+  "extra.force_field": {
+    "sounds": [
+      "rogos-death-animations:extra/force_field"
+    ]
+  },
+  "extra.metal_hit_1": {
+    "sounds": [
+      "rogos-death-animations:extra/metal_hit_1"
+    ]
+  },
+  "extra.metal_hit_2": {
+    "sounds": [
+      "rogos-death-animations:extra/metal_hit_2"
+    ]
+  },
+  "extra.glass_tap": {
+    "sounds": [
+      "rogos-death-animations:extra/glass_tap"
+    ]
+  },
+  "extra.bong": {
+    "sounds": [
+      "rogos-death-animations:extra/bong"
+    ]
+  },
+  "extra.whoosh_up": {
+    "sounds": [
+      "rogos-death-animations:extra/whoosh_up"
+    ]
+  },
+  "extra.space_junk": {
+    "sounds": [
+      "rogos-death-animations:extra/space_junk"
+    ]
+  }
+}
