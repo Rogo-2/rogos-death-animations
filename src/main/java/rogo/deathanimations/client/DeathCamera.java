@@ -31,6 +31,7 @@ public final class DeathCamera {
 	private static Vec3 body;       // middle of your body (it falls over, so lower than standing)
 	private static float yaw0, pitch0;
 	private static int killerId = Integer.MIN_VALUE;
+	private static String killerName = null;
 	/** Minecraft makes a new player when you respawn, so this tells us the death is over */
 	private static LocalPlayer deadPlayer;
 
@@ -64,6 +65,20 @@ public final class DeathCamera {
 		previewSettings = null;
 		begin(player, player.getEyePosition(), player.position(), player.getYRot(), player.getXRot());
 		killerId = findKiller(deathMessage, player);
+	}
+
+	/** Seconds since the death started (real or preview): the clock for the screen effects and text. */
+	public static double secondsSinceStart() {
+		return (System.nanoTime() - startNanos) / 1_000_000_000.0;
+	}
+
+	/** Name of whoever killed you (from the death message), or null. */
+	public static String killerName() {
+		return active ? killerName : null;
+	}
+
+	public static Entity killer() {
+		return !active || Minecraft.getInstance().level == null ? null : Minecraft.getInstance().level.getEntity(killerId);
 	}
 
 	/** Preview in the world: the camera acts as if you died right where you stand. */
@@ -314,9 +329,12 @@ public final class DeathCamera {
 
 	/** The death message says who killed you ("Rogo_2 was slain by Iron Golem"): find that entity nearby. */
 	private static int findKiller(Component message, LocalPlayer player) {
+		killerName = null;
 		if (message == null || !(message.getContents() instanceof TranslatableContents contents)) return Integer.MIN_VALUE;
 		if (Minecraft.getInstance().level == null) return Integer.MIN_VALUE;
 		Object[] args = contents.getArgs();
+		// the 2nd part of "X was slain by Y" is the killer (falls, /kill... have no 2nd part)
+		if (args.length > 1) killerName = args[1] instanceof Component c ? c.getString() : String.valueOf(args[1]);
 		for (int i = 1; i < args.length; i++) {
 			String name = args[i] instanceof Component c ? c.getString() : String.valueOf(args[i]);
 			Entity best = null;

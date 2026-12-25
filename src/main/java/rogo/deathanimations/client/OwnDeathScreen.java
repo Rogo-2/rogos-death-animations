@@ -149,6 +149,7 @@ public class OwnDeathScreen extends Screen {
 
 	/** No blur and no red screen: you watch the animation. Only a soft dark band under the buttons. */
 	private void drawBackground(Gfx g) {
+		ScreenEffects.drawOverlay(g); // red edge / darkening, under the buttons
 		if (!buttonsShown) return;
 		g.gradient(0, this.height - 90, this.width, this.height, 0x00000000, 0xB0000000);
 	}

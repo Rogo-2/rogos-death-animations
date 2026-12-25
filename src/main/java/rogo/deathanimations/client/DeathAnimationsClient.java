@@ -25,6 +25,7 @@ public class DeathAnimationsClient implements ClientModInitializer {
 			WorldPreview.tick();
 			OwnDeath.tick();
 			ScreenFade.tick();
+			ScreenEffects.tick();
 			if (openSettings) {
 				openSettings = false;
 				Screens.open(new SettingsScreen(null));

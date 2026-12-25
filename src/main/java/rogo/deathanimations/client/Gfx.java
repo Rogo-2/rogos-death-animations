@@ -75,6 +75,33 @@ public final class Gfx {
 		*///?}
 	}
 
+	/** Text drawn bigger (scale 2 = twice as big), centred on (x, y). */
+	public void scaledCenteredText(Font font, Component text, float x, float y, float scale, int argb) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(scale, scale);
+		centeredText(font, text, 0, -4, argb);
+		g.pose().popMatrix();
+	}
+
+	/** Text drawn bigger, starting at (x, y) = its left middle. */
+	public void scaledText(Font font, Component text, float x, float y, float scale, int argb) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(scale, scale);
+		text(font, text, 0, -4, argb);
+		g.pose().popMatrix();
+	}
+
+	/** A player's face (with hat layer), like in the tab list. argb tints it (use alpha to fade). */
+	public void face(net.minecraft.world.entity.player.PlayerSkin skin, int x, int y, int size, int argb) {
+		//? if >=26.1 {
+		net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, skin, x, y, size, argb);
+		//?} else {
+		/*net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, skin, x, y, size, argb);
+		*///?}
+	}
+
 	/** Draws a texture from an atlas (used for the real particle pictures), tinted with argb. */
 	public void sprite(TextureAtlasSprite sprite, int x, int y, int width, int height, int argb) {
 		//? if >=26.1 {

@@ -7,6 +7,7 @@
 		"ClientLevelMixin",
 		"DeathScreenAccessor",
 		"EntityRendererMixin",
+		"GameRendererAccessor",
 		"HudMixin",
 		"KeyboardInputMixin",
 		"LightningBoltMixin",

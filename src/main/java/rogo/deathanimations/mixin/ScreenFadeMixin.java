@@ -6,6 +6,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rogo.deathanimations.client.Gfx;
+import rogo.deathanimations.client.OwnDeathScreen;
+import rogo.deathanimations.client.ScreenEffects;
 import rogo.deathanimations.client.ScreenFade;
 //? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,12 +21,18 @@ public abstract class ScreenFadeMixin {
 	//? if >=26.1 {
 	@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("TAIL"))
 	private void rda$fade(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-		ScreenFade.draw(new Gfx(graphics));
+		rda$draw(new Gfx(graphics));
 	}
 	//?} else {
 	/*@Inject(method = "renderWithTooltipAndSubtitles", at = @At("TAIL"))
 	private void rda$fade(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-		ScreenFade.draw(new Gfx(graphics));
+		rda$draw(new Gfx(graphics));
 	}
 	*///?}
+
+	private void rda$draw(Gfx g) {
+		// our death screen draws the red edge / darkening under its buttons itself
+		if (!((Object) this instanceof OwnDeathScreen)) ScreenEffects.drawOverlay(g);
+		ScreenFade.draw(g);
+	}
 }

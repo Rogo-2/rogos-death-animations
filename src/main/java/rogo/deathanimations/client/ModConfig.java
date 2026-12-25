@@ -41,6 +41,21 @@ public final class ModConfig {
 		public AutoRespawnMode autoRespawnMode = AutoRespawnMode.SERVER_DEFAULT;
 		/** how the camera comes back into your eyes after respawning */
 		public RespawnAnimation respawnAnim = RespawnAnimation.FLY_DOWN;
+		/** screen effects while you're dead, percent (0 = off). Black & white and blur go in steps of 25. */
+		public int grayPercent = 0;
+		public int blurPercent = 0;
+		public int redEdgePercent = 0;
+		public int darkenPercent = 0;
+		/** big text: "" = off */
+		public String deathText = "";
+		public TextAnimation textAnimation = TextAnimation.POP;
+		/** 0xRRGGBB */
+		public int textColor = 0xE02020;
+		/** percent */
+		public int textSize = 100;
+		/** ticks after death before the text shows */
+		public int textDelayTicks = 10;
+		public KillerInfo killerInfo = KillerInfo.NAME_AND_HEAD;
 
 		public OwnDeathSettings copy() {
 			OwnDeathSettings c = new OwnDeathSettings();
@@ -51,6 +66,16 @@ public final class ModConfig {
 			c.buttonDelayTicks = buttonDelayTicks;
 			c.autoRespawnMode = autoRespawnMode;
 			c.respawnAnim = respawnAnim;
+			c.grayPercent = grayPercent;
+			c.blurPercent = blurPercent;
+			c.redEdgePercent = redEdgePercent;
+			c.darkenPercent = darkenPercent;
+			c.deathText = deathText;
+			c.textAnimation = textAnimation;
+			c.textColor = textColor;
+			c.textSize = textSize;
+			c.textDelayTicks = textDelayTicks;
+			c.killerInfo = killerInfo;
 			return c;
 		}
 
@@ -58,6 +83,16 @@ public final class ModConfig {
 			if (camera == null) camera = CameraMode.PULL_BACK;
 			if (autoRespawnMode == null) autoRespawnMode = AutoRespawnMode.SERVER_DEFAULT;
 			if (respawnAnim == null) respawnAnim = RespawnAnimation.FLY_DOWN;
+			grayPercent = clamp(grayPercent / 25 * 25, 0, 100);
+			blurPercent = clamp(blurPercent / 25 * 25, 0, 100);
+			redEdgePercent = clamp(redEdgePercent, 0, 100);
+			darkenPercent = clamp(darkenPercent, 0, 100);
+			if (deathText == null) deathText = "";
+			if (deathText.length() > 32) deathText = deathText.substring(0, 32);
+			if (textAnimation == null) textAnimation = TextAnimation.POP;
+			textSize = clamp(textSize, 50, 300);
+			textDelayTicks = clamp(textDelayTicks, 0, 60);
+			if (killerInfo == null) killerInfo = KillerInfo.NAME_AND_HEAD;
 			cameraDistance = clamp(cameraDistance, 2, 20);
 			cameraSpeed = clamp(cameraSpeed, 25, 300);
 			buttonDelayTicks = clamp(buttonDelayTicks, 0, 200);

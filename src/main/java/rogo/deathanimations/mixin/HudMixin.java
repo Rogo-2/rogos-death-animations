@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rogo.deathanimations.client.Gfx;
+import rogo.deathanimations.client.ScreenEffects;
 import rogo.deathanimations.client.ScreenFade;
 import rogo.deathanimations.client.Screens;
 //? if >=26.1 {
@@ -26,12 +27,17 @@ public abstract class HudMixin {
 	//? if >=26.1 {
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("TAIL"))
 	private void rda$fade(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-		if (Screens.current() == null) ScreenFade.draw(new Gfx(graphics));
+		if (Screens.current() == null) rda$draw(new Gfx(graphics));
 	}
 	//?} else {
 	/*@Inject(method = "render", at = @At("TAIL"))
 	private void rda$fade(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-		if (Screens.current() == null) ScreenFade.draw(new Gfx(graphics));
+		if (Screens.current() == null) rda$draw(new Gfx(graphics));
 	}
 	*///?}
+
+	private static void rda$draw(Gfx g) {
+		ScreenEffects.drawOverlay(g); // red edge / darkening
+		ScreenFade.draw(g);          // the fade to black goes over everything
+	}
 }

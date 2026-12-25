@@ -67,9 +67,18 @@ public final class WorldPreview {
 		return asYou && dummy != null && ticks >= KILL_AT;
 	}
 
-	/** The whole camera preview (before the death, during it, and the respawn animation): no walking. */
+	/** The camera preview, from the death until the "respawn" (screen effects show then). */
+	public static boolean inPreviewDeath() {
+		return asYou && returnTo != null && ticks >= KILL_AT && ticks < respawnAt;
+	}
+
+	public static ModConfig.OwnDeathSettings previewCameraSettings() {
+		return cameraSettings;
+	}
+
+	/** Any in-world preview, from start to end: no walking and no looking around. */
 	public static boolean locksMovement() {
-		return asYou && returnTo != null;
+		return returnTo != null; // every in-world preview: you just watch (no walking, no looking around)
 	}
 
 	/** The stand-in body isn't drawn before it dies, or while the camera is still inside its head. */
