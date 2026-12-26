@@ -51,6 +51,10 @@ public abstract class HudMixin {
 
 	private static void rda$draw(Gfx g) {
 		ScreenEffects.drawOverlay(g); // red edge / darkening
+		var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+		int w = window.getGuiScaledWidth(), h = window.getGuiScaledHeight();
+		rogo.deathanimations.client.PreviewDeathScreen.draw(g, w, h);   // the pretend death screen in the camera preview
+		rogo.deathanimations.client.PreviewDeathScreen.drawEffectNote(g, w);
 		ScreenFade.draw(g);          // the fade to black goes over everything
 	}
 }

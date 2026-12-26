@@ -68,7 +68,7 @@ public final class OwnDeath {
 		// black screen from respawning: fade back in once you're in the game at your spawn point
 		if (ScreenFade.isBlack() && !DeathCamera.sameDeath() && !WorldPreview.isActive() && Screens.current() == null) {
 			if (++blackAfterRespawn >= 3) {
-				ScreenFade.fadeIn(12);
+				ScreenFade.fadeIn(ModConfig.get().ownDeath.fadeInTicks);
 				blackAfterRespawn = 0;
 			}
 		} else {

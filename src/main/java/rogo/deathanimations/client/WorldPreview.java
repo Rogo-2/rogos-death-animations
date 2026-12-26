@@ -147,6 +147,21 @@ public final class WorldPreview {
 	}
 
 	/** The camera preview, from the death until the "respawn" (screen effects show then). */
+	public static int ticksSinceDeath() {
+		return ticks - KILL_AT;
+	}
+
+	public static int ticksUntilRespawn() {
+		return respawnAt - ticks;
+	}
+
+	/** set by the settings before starting: this preview is the Effect step of My own death (shows a note) */
+	public static boolean ownEffectNote = false;
+
+	public static boolean showsEffectNote() {
+		return ownEffectNote && !asYou && returnTo != null && !escaping;
+	}
+
 	public static boolean inPreviewDeath() {
 		return asYou && returnTo != null && ticks >= KILL_AT && ticks < respawnAt;
 	}
@@ -179,10 +194,13 @@ public final class WorldPreview {
 		dummy.setYHeadRot(player.getYHeadRot());
 		dummy.yBodyRot = player.yBodyRot;
 		dummy.yBodyRotO = player.yBodyRot;
-		int deathTicks = Math.max(60, cameraSettings.buttonDelayTicks);
+		// with buttons: they come at your time, stay a moment, then Respawn gets "clicked"
+		boolean buttons = !(cameraSettings.customScreen && cameraSettings.autoRespawnMode == AutoRespawnMode.ON);
+		int buttonTime = cameraSettings.customScreen ? cameraSettings.buttonDelayTicks : cameraSettings.vanillaButtonDelayTicks;
+		int deathTicks = buttons ? Math.max(40, buttonTime + PreviewDeathScreen.SHOW_TICKS) : Math.max(60, cameraSettings.buttonDelayTicks);
 		respawnAt = KILL_AT + deathTicks;
 		// after the "respawn": time for the respawn animation (shorter when it's off or fast)
-		double animTicks = cameraSettings.respawnAnim == RespawnAnimation.OFF ? 0 : 28 * 100.0 / cameraSettings.cameraSpeed;
+		double animTicks = cameraSettings.respawnAnim == RespawnAnimation.OFF ? 0 : 28 * 100.0 / cameraSettings.respawnSpeed;
 		endAt = respawnAt + 8 + (int) Math.ceil(animTicks);
 	}
 
@@ -289,14 +307,18 @@ public final class WorldPreview {
 		if (asYou && ticks == KILL_AT) {
 			DeathCamera.startPreview(cameraSettings, dummy.position(), dummy.getYRot(), dummy.getXRot(), dummy.getEyeHeight());
 		}
+		if (asYou && ticks == respawnAt && !escaping
+				&& !(cameraSettings.customScreen && cameraSettings.autoRespawnMode == AutoRespawnMode.ON)) {
+			PreviewPanel.playUi(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.25F, 1F); // the Respawn "click"
+		}
 		if (asYou && ticks == respawnAt) {
 			// "respawn": the body goes, the camera comes back into your eyes
-			if (cameraSettings.autoRespawnMode == AutoRespawnMode.ON && !escaping) ScreenFade.fadeIn(12);
+			if (cameraSettings.autoRespawnMode == AutoRespawnMode.ON && !escaping) ScreenFade.fadeIn(cameraSettings.fadeInTicks);
 			removeDummy();
 			DeathCamera.endPreview();
 		}
-		if (asYou && !escaping && cameraSettings.autoRespawnMode == AutoRespawnMode.ON && ticks == respawnAt - 15) {
-			ScreenFade.fadeOut(15);
+		if (asYou && !escaping && cameraSettings.autoRespawnMode == AutoRespawnMode.ON && ticks == respawnAt - cameraSettings.fadeOutTicks) {
+			ScreenFade.fadeOut(cameraSettings.fadeOutTicks);
 		}
 
 		if (ticks == KILL_AT && dummy != null) {

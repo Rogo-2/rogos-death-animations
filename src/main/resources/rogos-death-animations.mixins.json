@@ -18,6 +18,7 @@
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
 		"ParticleMixin",
+		"VanillaDeathScreenMixin",
 		"PreviewTimeMixin",
 		"ScreenFadeMixin",
 		"ScreenSwapMixin"

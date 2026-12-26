@@ -291,14 +291,14 @@ public final class DeathCamera {
 			return null;
 		}
 		ModConfig.OwnDeathSettings s = settings();
-		double t = respawnWait > 0 ? 0 : secondsAtSpeed(respawnStartNanos) / RESPAWN_SECONDS;
+		double t = respawnWait > 0 ? 0 : (System.nanoTime() - respawnStartNanos) / 1_000_000_000.0 * s.respawnSpeed / 100.0 / RESPAWN_SECONDS;
 		if (t >= 1) {
 			respawning = false;
 			if (!preview) previewSettings = null;
 			return null;
 		}
 		double out = 1 - ease(Math.min(1.0, t));    // 1 = far away, 0 = in your eyes
-		double distance = s.cameraDistance;
+		double distance = s.respawnDistance;        // the respawn animation has its own distance and speed
 		Vec3 eyeNow = player.getEyePosition(partialTick).add(stageOffset);
 		Vec3 bodyNow = player.getPosition(partialTick).add(0, 0.9, 0).add(stageOffset);
 		float yaw = player.getViewYRot(partialTick), pitch = player.getViewXRot(partialTick);

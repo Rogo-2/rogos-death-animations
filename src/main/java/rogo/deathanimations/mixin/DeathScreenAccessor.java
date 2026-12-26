@@ -17,4 +17,13 @@ public interface DeathScreenAccessor {
 
 	@Invoker("handleExitToTitleScreen")
 	void rda$exitToTitle();
+
+	@Accessor("delayTicker")
+	void rda$setDelayTicker(int ticks);
+
+	@Invoker("setButtonsActive")
+	void rda$setButtonsActive(boolean active);
+
+	@Accessor("exitButtons")
+	java.util.List<net.minecraft.client.gui.components.Button> rda$getExitButtons();
 }

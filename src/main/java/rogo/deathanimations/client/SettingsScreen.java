@@ -1,6 +1,7 @@
 package rogo.deathanimations.client;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -55,11 +56,10 @@ public class SettingsScreen extends Screen {
 	private final Map<Target, ModConfig.TargetSettings> pending = new EnumMap<>(Target.class);
 	private final Map<Target, PreviewPanel> previews = new EnumMap<>(Target.class);
 	private ModConfig.OwnDeathSettings pendingOwnDeath;
-	/** My own death tab: 4 = presets (first), 0 = the death effect, 1 = camera, 2 = death screen & screen effects, 3 = text */
-	private int ownDeathPage = 4;
+	/** My own death tab, the timeline steps: 0 = effect, 1 = camera, 2 = screen (death screen, screen effects, big text), 3 = respawn */
+	private int ownDeathPage = 0;
 	private String lastPreset = null;
 	private int ownDeathHelpY = -1;
-	private int ownDeathEffectsLabelY = -1;
 	/** null = General tab */
 	private Target tab = null;
 
@@ -136,15 +136,21 @@ public class SettingsScreen extends Screen {
 		hexBox = null;
 		soundHintY = -1;
 		ownDeathHelpY = -1;
-		ownDeathEffectsLabelY = -1;
-		presetsLineY = -1;
+		timelineLineY = -1;
+		ownDeathAboutY = -1;
+		swatchColor = null;
 		soundRows.clear();
 		starButtons.clear();
 		panelLines.clear();
 		panelTitles.clear();
+		panelWidgets.clear();
+		dropdownList = null;
+		pendingDropdown = null;
+		builtScroll = panelScroll;
 		contentBottom = 0;
 		panelTop = TOP;
 		colourNoteY = -1;
+		particlesNoteY = -1;
 		homeInfoY = -1;
 		swatchY = -1;
 		stageArrowX = -1;
@@ -158,10 +164,20 @@ public class SettingsScreen extends Screen {
 			for (var child : this.children()) if (child instanceof AbstractWidget w) w.setTooltip(null);
 		}
 		// the page got shorter (colour box closed): don't stay scrolled past the end
-		if (panelScroll > maxScroll()) {
-			panelScroll = maxScroll();
-			this.rebuildWidgets();
+		if (panelScroll > maxScroll()) setPanelScroll(maxScroll());
+		// the colour palette just opened: scroll so you can see all of it
+		if (scrollToPicker && picker != null) {
+			int pickerBottom = picker.getY() + picker.getHeight() + panelScroll;
+			if (pickerBottom - panelScroll > panelBottom()) setPanelScroll(pickerBottom - panelBottom() + 4);
 		}
+		scrollToPicker = false;
+		// the scroll bar, when the settings are longer than the screen
+		if (tab != null && !pickingSound && maxScroll() > 0) {
+			this.addRenderableWidget(new PanelScrollBar(left() + panelWidth() + 1, panelTop, 3, panelBottom() - panelTop,
+					this::maxScroll, () -> panelScroll, this::setPanelScroll));
+		}
+		// an open dropdown goes on top of everything
+		if (pendingDropdown != null) addDropdownOptions(pendingDropdown);
 	}
 
 	// ------------------------------------------------------------ hover boxes, sections, scrolling
@@ -187,9 +203,13 @@ public class SettingsScreen extends Screen {
 	private final List<Integer> panelLines = new ArrayList<>();
 	private final List<Object[]> panelTitles = new ArrayList<>();
 	private boolean colourPickerOpen = false;
+	private boolean scrollToPicker = false;
 	private int colourNoteY = -1;
+	private int particlesNoteY = -1;
+	private String particlesNote = "", particlesWarning = "";
 	/** the small square that shows the colour, next to the colour code (-1 = none) */
 	private int swatchX = -1, swatchY = -1;
+	private java.util.function.IntSupplier swatchColor;
 
 	private int maxScroll() {
 		return Math.max(0, contentBottom - panelBottom());
@@ -198,9 +218,86 @@ public class SettingsScreen extends Screen {
 	/** Adds a widget to the scrolling settings part: hidden while it's scrolled out of view. */
 	private <T extends AbstractWidget> T panel(T widget) {
 		this.addRenderableWidget(widget);
-		contentBottom = Math.max(contentBottom, widget.getY() + widget.getHeight() + panelScroll);
+		int base = widget.getY() + panelScroll; // where it is when not scrolled
+		panelWidgets.add(new Object[]{widget, base});
+		contentBottom = Math.max(contentBottom, base + widget.getHeight());
 		if (widget.getY() < panelTop || widget.getY() + widget.getHeight() > panelBottom()) setVisible(widget, false);
 		return widget;
+	}
+
+	/** the scrolling widgets with where they'd be unscrolled, and how far it was scrolled when they were built */
+	private final List<Object[]> panelWidgets = new ArrayList<>();
+	private int builtScroll = 0;
+
+	/** Scrolls the settings: moves the widgets instead of rebuilding (so dragging the scroll bar works). */
+	private void setPanelScroll(int value) {
+		if (openDropdown != null) { // a dropdown is anchored to its button: close it first
+			openDropdown = null;
+			panelScroll = Math.max(0, Math.min(maxScroll(), value));
+			this.rebuildWidgets();
+			return;
+		}
+		panelScroll = Math.max(0, Math.min(maxScroll(), value));
+		for (Object[] pw : panelWidgets) {
+			AbstractWidget w = (AbstractWidget) pw[0];
+			w.setY((int) pw[1] - panelScroll);
+			setVisible(w, w.getY() >= panelTop && w.getY() + w.getHeight() <= panelBottom());
+		}
+	}
+
+	// ---- dropdowns: a button that opens its list of choices right under it
+
+	private String openDropdown = null;
+	private record Dropdown(int x, int y, int w, List<String> labels, List<String> tips, int selected, java.util.function.IntConsumer pick) {
+	}
+	private Dropdown pendingDropdown;
+	private DropdownList dropdownList;
+
+	/** A button like "Style: Crystal Shatter ▼". Clicking it opens the list (in columns if it's long). */
+	private Button dropdown(String key, String title, List<String> labels, List<String> tips, int selected,
+							java.util.function.IntConsumer pick, int x, int y, int w) {
+		Button button = Button.builder(Component.literal(title + ": " + labels.get(selected) + (key.equals(openDropdown) ? " ▲" : " ▼")), b -> {
+			openDropdown = key.equals(openDropdown) ? null : key;
+			this.rebuildWidgets();
+		}).bounds(x, y, w, 20).build();
+		if (key.equals(openDropdown)) pendingDropdown = new Dropdown(x, y + 20, w, labels, tips, selected, pick);
+		return button;
+	}
+
+	private void addDropdownOptions(Dropdown dd) {
+		dropdownList = this.addRenderableWidget(new DropdownList(dd.x(), dd.y() + 1, dd.w(), this.height - 34, dd.labels(),
+				pendingHoverBoxes ? dd.tips() : null, dd.selected(), index -> {
+			openDropdown = null;
+			dd.pick().accept(index);
+			this.rebuildWidgets();
+		}));
+	}
+
+	/** While a dropdown is open, clicks go to its choices first; a click anywhere else closes it. */
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+		if (openDropdown != null && dropdownList != null) {
+			if (dropdownList.isMouseOver(event.x(), event.y())) return dropdownList.mouseClicked(event, doubleClick);
+			openDropdown = null;
+			this.rebuildWidgets();
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (openDropdown != null && event.key() == 256) { // Esc closes the dropdown, not the settings
+			openDropdown = null;
+			this.rebuildWidgets();
+			return true;
+		}
+		return super.keyPressed(event);
+	}
+
+	/** how far the drawn things (section names, lines, notes) moved since the widgets were built */
+	private int scrollShift() {
+		return builtScroll - panelScroll;
 	}
 
 	/** A section: a vanilla line (unless it's the first one), then its name. Returns where its first row goes. */
@@ -229,6 +326,7 @@ public class SettingsScreen extends Screen {
 				pickingSound = false;
 				panelScroll = 0;
 				confirmingReset = false;
+				openDropdown = null;
 				if (tab != null) previews.get(tab).restart(false);
 				this.rebuildWidgets();
 			}));
@@ -339,29 +437,62 @@ public class SettingsScreen extends Screen {
 		DeathStyle style = s.style;
 
 		if (target == Target.MY_DEATH) {
-			// five pages: presets (one click), then the details: effect, camera, screen, text
-			int fifth = (w - 8) / 5;
-			addPageButton("Presets", 4, x, y, fifth);
-			addPageButton("Effect", 0, x + (fifth + 2), y, fifth);
-			addPageButton("Camera", 1, x + 2 * (fifth + 2), y, fifth);
-			addPageButton("Screen", 2, x + 3 * (fifth + 2), y, fifth);
-			addPageButton("Text", 3, x + 4 * (fifth + 2), y, w - 4 * (fifth + 2));
-			y += ROW + 6; // a line under the page buttons (drawn in draw())
-			panelTop = y;
-			if (ownDeathPage == 4) {
-				initOwnDeathPresets(y);
-				return;
+			// ---- Preset: one-click looks (or Custom = your own settings)
+			OwnDeathPresets.Preset on = OwnDeathPresets.matching(pending.get(Target.MY_DEATH), pendingOwnDeath);
+			lastPreset = on == null ? null : on.name();
+			List<String> presetNames = new ArrayList<>(), presetTips = new ArrayList<>();
+			presetNames.add(CUSTOM);
+			presetTips.add("Your own settings from the steps below.");
+			for (OwnDeathPresets.Preset p : OwnDeathPresets.ALL) {
+				presetNames.add(p.name());
+				presetTips.add(p.description() + ".");
 			}
+			int selectedPreset = on == null ? 0 : OwnDeathPresets.ALL.indexOf(on) + 1;
+			Button preset = this.addRenderableWidget(dropdown("preset", "Preset", presetNames, presetTips, selectedPreset, i -> {
+				if (i > 0) OwnDeathPresets.ALL.get(i - 1).apply().apply(pending.get(Target.MY_DEATH), pendingOwnDeath);
+				preview.restart(false);
+			}, x, y, w));
+			preset.setTooltip(tip((on == null ? "Custom: your own settings from the steps below." : on.name() + ": " + on.description() + ".")
+					+ "\nClick to pick a preset. Changing anything below makes it Custom."
+					+ "\nPresets don't change your death screen or auto respawn."));
+			y += ROW + 4;
+
+			// ---- the timeline: Effect → Camera → Screen → Respawn
+			timelineLineY = y - 3;
+			int arrowGap = 12, sw = (w - 3 * arrowGap) / 4;
+			String[] steps = {"Effect", "Camera", "Screen", "Respawn"};
+			timelineArrows.clear();
+			for (int i = 0; i < 4; i++) {
+				int page = i, sx = x + i * (sw + arrowGap);
+				int bw = i == 3 ? x + w - sx : sw;
+				Component label = ownDeathPage == page ? Component.literal(steps[i]).withStyle(ChatFormatting.YELLOW) : Component.literal(steps[i]);
+				Button step = this.addRenderableWidget(Button.builder(label, b -> {
+					ownDeathPage = page;
+					panelScroll = 0;
+					confirmingReset = false;
+					this.rebuildWidgets();
+				}).bounds(sx, y + 2, bw, 20).build());
+				step.setTooltip(tip(STEP_ABOUT[i]));
+				if (i < 3) timelineArrows.add(sx + sw + arrowGap / 2);
+			}
+			timelineArrowY = y + 8;
+			y += ROW;
+			// one line (or two) about the open step, then a line
+			ownDeathAboutY = y + 2;
+			y += 4 + this.font.split(Component.literal(STEP_ABOUT[ownDeathPage]), w).size() * 10 + 4;
+			aboutLineY = y;
+			y += 6;
+			panelTop = y;
 			if (ownDeathPage == 1) {
-				initOwnDeathCamera(y);
+				initOwnDeathCamera(y - panelScroll);
 				return;
 			}
 			if (ownDeathPage == 2) {
-				initOwnDeathScreen(y);
+				initOwnDeathScreen(y - panelScroll);
 				return;
 			}
 			if (ownDeathPage == 3) {
-				initOwnDeathText(y);
+				initOwnDeathRespawn(y - panelScroll);
 				return;
 			}
 		}
@@ -370,13 +501,15 @@ public class SettingsScreen extends Screen {
 
 		// ---- Style
 		y = section("Style", y, false);
-		CycleButton<DeathStyle> styleButton = panel(CycleButton.builder((DeathStyle st) -> Component.literal(st.label), s.style)
-				.withValues(DeathStyle.values())
-				.create(x, y, w, 20, Component.literal("Style"), (button, value) -> {
-					s.style = value;
-					preview.restart(false);
-					this.rebuildWidgets(); // some settings only apply to some styles
-				}));
+		List<String> styleNames = new ArrayList<>(), styleTips = new ArrayList<>();
+		for (DeathStyle st : DeathStyle.values()) {
+			styleNames.add(st.label);
+			styleTips.add(st.description());
+		}
+		Button styleButton = panel(dropdown("style", "Style", styleNames, styleTips, style.ordinal(), i -> {
+			s.style = DeathStyle.values()[i];
+			preview.restart(false);
+		}, x, y, w));
 		styleButton.setTooltip(tip(style.description()));
 		y += ROW;
 		CycleButton<Boolean> motion = panel(CycleButton.builder(
@@ -413,6 +546,14 @@ public class SettingsScreen extends Screen {
 		amount.active = speed.active = style.hasParticles;
 		size.active = style.hasParticles || style == DeathStyle.LAUNCH;
 		y += ROW;
+		var particleSetting = Minecraft.getInstance().options.particles().get();
+		particlesNoteY = y - 2;
+		particlesWarning = particleSetting == net.minecraft.server.level.ParticleStatus.ALL ? ""
+				: "Your Particles setting is " + (particleSetting == net.minecraft.server.level.ParticleStatus.MINIMAL ? "Minimal" : "Decreased")
+				+ ", so some won't show.";
+		particlesNote = "Particle mods (like Sodium Extra) can also hide some.";
+		y += particlesWarning.isEmpty() ? 10 : 20;
+		contentBottom = Math.max(contentBottom, y + panelScroll);
 
 		// ---- Colour: mode | colour code | open / close the colour box
 		y = section("Colour", y, true);
@@ -432,6 +573,7 @@ public class SettingsScreen extends Screen {
 			int codeWidth = 54;
 			swatchX = x2;
 			swatchY = y;
+			swatchColor = () -> s.color;
 			hexBox = panel(new EditBox(this.font, x2 + 24, y, codeWidth, 20, Component.literal("Colour code")));
 			hexBox.setMaxLength(7);
 			hexBox.setValue(hex(s.color));
@@ -448,6 +590,7 @@ public class SettingsScreen extends Screen {
 			});
 			Button toggle = panel(Button.builder(Component.literal(colourPickerOpen ? "Close palette ▲" : "Palette ▼"), b -> {
 				colourPickerOpen = !colourPickerOpen;
+				scrollToPicker = colourPickerOpen;
 				this.rebuildWidgets();
 			}).bounds(x2 + 24 + codeWidth + 4, y, half - 24 - codeWidth - 4, 20).build());
 			toggle.setTooltip(tip(colourPickerOpen ? "Closes the colour palette." : "Opens a colour palette to pick the colour with the mouse."));
@@ -505,156 +648,111 @@ public class SettingsScreen extends Screen {
 	// ------------------------------------------------------------ my own death: camera & screen
 
 
-	private void addPageButton(String label, int page, int x, int y, int width) {
-		Component text = ownDeathPage == page
-				? Component.literal(label).withStyle(ChatFormatting.YELLOW) : Component.literal(label);
-		this.addRenderableWidget(Button.builder(text, button -> {
-			ownDeathPage = page;
-			this.rebuildWidgets();
-		}).bounds(x, y, width, 20).build());
-	}
+	private static final String CUSTOM = "Custom";
+	/** what each step of My own death is about (the line under the timeline) */
+	private static final String[] STEP_ABOUT = {
+			"What happens to your body when you die: the effect, its colour and its sound.",
+			"What your camera does while you're dead.",
+			"What you see while you're dead: the death screen, screen effects and big text.",
+			"How you come back: auto respawn and the camera flying back into your eyes."};
+	private int timelineLineY = -1, timelineArrowY = -1, ownDeathAboutY = -1, aboutLineY = -1;
+	private final List<Integer> timelineArrows = new ArrayList<>();
 
 	private void initOwnDeathCamera(int y) {
 		ModConfig.OwnDeathSettings o = pendingOwnDeath;
 		int x = left(), half = half(), x2 = left() + half + 4, w = panelWidth();
 
-		this.addRenderableWidget(CycleButton.builder((CameraMode m) -> Component.literal(m.label), o.camera)
+		y = section("Camera", y, false);
+		CycleButton<CameraMode> camera = panel(CycleButton.builder((CameraMode m) -> Component.literal(m.label), o.camera)
 				.withValues(CameraMode.values())
 				.create(x, y, w, 20, Component.literal("Camera"), (button, value) -> {
 					o.camera = value;
 					this.rebuildWidgets();
 				}));
+		camera.setTooltip(tip("First person: stays in your eyes, like normal.\nPull back: pulls back and up, looking at your body.\n"
+				+ "Fly up: rises up and tips forward to look down.\nCircle: slowly circles around your body.\nLook at killer: you turn to look at whoever killed you."));
 		y += ROW;
-
-		ValueSlider distance = this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Distance", 2, 20, 1,
+		ValueSlider distance = panel(new ValueSlider(x, y, half, 20, "Distance", 2, 20, 1,
 				v -> v + " blocks", () -> o.cameraDistance, v -> o.cameraDistance = v, () -> {
 		}));
-		ValueSlider speed = this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Speed", 25, 300, 5,
+		distance.setTooltip(tip("How far the camera goes from your body."));
+		ValueSlider speed = panel(new ValueSlider(x2, y, half, 20, "Speed", 25, 300, 5,
 				v -> v + "%", () -> o.cameraSpeed, v -> o.cameraSpeed = v, () -> {
 		}));
+		speed.setTooltip(tip("How fast the camera moves."));
 		distance.active = o.camera != CameraMode.FIRST_PERSON && o.camera != CameraMode.LOOK_AT_KILLER;
 		speed.active = o.camera != CameraMode.FIRST_PERSON;
 		y += ROW;
-
-		this.addRenderableWidget(CycleButton.builder((RespawnAnimation r) -> Component.literal(r.label), o.respawnAnim)
-				.withValues(RespawnAnimation.values())
-				.create(x, y, w, 20, Component.literal("Respawn animation"), (button, value) -> o.respawnAnim = value));
-		y += ROW;
 		ownDeathHelpY = y + 4;
+		contentBottom = Math.max(contentBottom, ownDeathHelpY + 40 + panelScroll);
 	}
 
 	private void initOwnDeathScreen(int y) {
 		ModConfig.OwnDeathSettings o = pendingOwnDeath;
 		int x = left(), half = half(), x2 = left() + half + 4, w = panelWidth();
 
-		CycleButton<Boolean> screenButton = this.addRenderableWidget(CycleButton.builder(
+		// ---- Death screen
+		y = section("Death screen", y, false);
+		CycleButton<Boolean> screenButton = panel(CycleButton.builder(
 						(Boolean custom) -> Component.literal(custom ? "Cinematic" : "Vanilla"), o.customScreen)
 				.withValues(true, false)
-				.create(x, y, w, 20, Component.literal("Death screen"), (button, value) -> {
+				.create(x, y, half, 20, Component.literal("Screen"), (button, value) -> {
 					o.customScreen = value;
 					this.rebuildWidgets();
 				}));
-		screenButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-				"Cinematic: nothing in the way while you watch, the buttons come after.\n"
-						+ "Vanilla: Minecraft's red death screen (the camera still works behind it).")));
-		y += ROW;
-
-		CycleButton<AutoRespawnMode> autoButton = this.addRenderableWidget(CycleButton.builder(
-						(AutoRespawnMode m) -> Component.literal(m.label), o.autoRespawnMode)
-				.withValues(AutoRespawnMode.values())
-				.create(x, y, w, 20, Component.literal("Auto respawn"), (button, value) -> {
-					o.autoRespawnMode = value;
-					this.rebuildWidgets(); // the slider below changes its name
-				}));
-		autoButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-				"Server default: if the server/world has instant respawn, you respawn by itself after the animation. Otherwise the buttons.\n"
-						+ "On: the animation plays, fades to black and you respawn by itself (needs the Cinematic screen).\n"
-						+ "Off: always the death screen with buttons, so the animation plays everywhere.")));
-		y += ROW;
-
-		// with auto respawn: when you respawn; otherwise: when the buttons show up
-		boolean auto = o.autoRespawnMode == AutoRespawnMode.ON;
-		ValueSlider delay = this.addRenderableWidget(new ValueSlider(x, y, w, 20, auto ? "Respawn after" : "Buttons after", 0, 200, 10,
+		screenButton.setTooltip(tip("Cinematic: nothing in the way while you watch, the buttons come after.\n"
+				+ "Vanilla: Minecraft's red death screen (the camera still works behind it)."));
+		// each screen has its own button time (Minecraft's own screen starts at its default, 1 second)
+		ValueSlider delay = o.customScreen
+				? panel(new ValueSlider(x2, y, half, 20, "Buttons after", 0, 200, 10,
 				ticks -> String.format(Locale.ROOT, "%.1fs", ticks / 20.0), () -> o.buttonDelayTicks, v -> o.buttonDelayTicks = v, () -> {
+		}))
+				: panel(new ValueSlider(x2, y, half, 20, "Buttons after", 0, 200, 5,
+				ticks -> String.format(Locale.ROOT, "%.1fs", ticks / 20.0) + (ticks == 20 ? " (default)" : ""),
+				() -> o.vanillaButtonDelayTicks, v -> o.vanillaButtonDelayTicks = v, () -> {
 		}));
-		delay.active = o.customScreen;
-		y += ROW + 6;
+		delay.setTooltip(tip(o.customScreen ? "How long you watch before the Respawn and Title screen buttons show up."
+				: "When Minecraft's death screen turns its buttons on.\nMinecraft's default is 1 second."));
+		delay.active = !(o.customScreen && o.autoRespawnMode == AutoRespawnMode.ON);
+		y += ROW;
 
-		// screen effects while you're dead
-		ownDeathEffectsLabelY = y;
-		y += 12;
-		this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Black & white", 0, 100, 25,
+		// ---- Screen effects
+		y = section("Screen effects", y, true);
+		ValueSlider gray = panel(new ValueSlider(x, y, half, 20, "Black & white", 0, 100, 25,
 				SettingsScreen::percentOrOff, () -> o.grayPercent, v -> o.grayPercent = v, () -> {
 		}));
-		this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Blur", 0, 100, 25,
+		gray.setTooltip(tip("Takes the colour out of the world while you're dead."));
+		ValueSlider blur = panel(new ValueSlider(x2, y, half, 20, "Blur", 0, 100, 25,
 				SettingsScreen::percentOrOff, () -> o.blurPercent, v -> o.blurPercent = v, () -> {
 		}));
+		blur.setTooltip(tip("Blurs the world while you're dead."));
 		y += ROW;
-		this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Red edge", 0, 100, 5,
+		ValueSlider red = panel(new ValueSlider(x, y, half, 20, "Red edge", 0, 100, 5,
 				SettingsScreen::percentOrOff, () -> o.redEdgePercent, v -> o.redEdgePercent = v, () -> {
 		}));
-		this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Darken", 0, 100, 5,
+		red.setTooltip(tip("A red glow around the edges of your screen."));
+		ValueSlider darken = panel(new ValueSlider(x2, y, half, 20, "Dim", 0, 100, 5,
 				SettingsScreen::percentOrOff, () -> o.darkenPercent, v -> o.darkenPercent = v, () -> {
 		}));
+		darken.setTooltip(tip("Makes the whole screen darker while you're dead (not the fade to black)."));
 		y += ROW;
-		ownDeathHelpY = y + 4;
-	}
+		// with auto respawn, the screen fades to black at the end of your death
+		ValueSlider fadeOut = panel(new ValueSlider(x, y, half, 20, "Fade out", 2, 40, 1,
+				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0), () -> o.fadeOutTicks, v -> o.fadeOutTicks = v, () -> {
+		}));
+		fadeOut.setTooltip(tip("With auto respawn: how long the screen takes to fade to black at the end of your death."));
+		fadeOut.active = o.autoRespawnMode != AutoRespawnMode.OFF && o.customScreen;
+		y += ROW;
 
-	private void initOwnDeathPresets(int y) {
-		int x = left(), w = panelWidth();
-		// which one is on: a preset if your settings are exactly that preset, otherwise Custom
-		OwnDeathPresets.Preset on = OwnDeathPresets.matching(pending.get(Target.MY_DEATH), pendingOwnDeath);
-		lastPreset = on == null ? null : on.name();
-
-		Component customLabel = on == null
-				? Component.literal("Custom").withStyle(ChatFormatting.YELLOW) : Component.literal("Custom");
-		Button custom = this.addRenderableWidget(Button.builder(customLabel, b -> {
-			ownDeathPage = 0; // your own settings: start on the Effect page
-			this.rebuildWidgets();
-		}).bounds(x, y, w, 20).build());
-		custom.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-				"Your own settings. Changing anything on the other pages makes it Custom.")));
-		y += 22;
-		presetsLineY = y + 3; // a line between Custom and the presets
-		y += 8;
-
-		for (OwnDeathPresets.Preset preset : OwnDeathPresets.ALL) {
-			Component label = preset == on
-					? Component.literal(preset.name()).withStyle(ChatFormatting.YELLOW)
-					: Component.literal(preset.name());
-			Button button = this.addRenderableWidget(Button.builder(label, b -> {
-				preset.apply().apply(pending.get(Target.MY_DEATH), pendingOwnDeath);
-				previews.get(Target.MY_DEATH).restart(false);
-				this.rebuildWidgets();
-			}).bounds(x, y, w, 20).build());
-			button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(preset.description())));
-			y += 22;
-		}
-		ownDeathHelpY = y + 4;
-	}
-
-	private int presetsLineY = -1;
-
-	private static String percentOrOff(int value) {
-		return value == 0 ? "Off" : value + "%";
-	}
-
-	// ---- big text page
-
-	private static final String[] TEXT_PRESETS = {"ELIMINATED", "GAME OVER", "DEFEATED", "GG", "KO", "R.I.P."};
-	private static final String TEXT_OFF = "Off", TEXT_CUSTOM = "Your own";
-
-	private void initOwnDeathText(int y) {
-		ModConfig.OwnDeathSettings o = pendingOwnDeath;
-		int x = left(), half = half(), x2 = left() + half + 4, w = panelWidth();
-
+		// ---- Big text
+		y = section("Big text", y, true);
 		java.util.List<String> choices = new java.util.ArrayList<>();
 		choices.add(TEXT_OFF);
 		choices.addAll(java.util.List.of(TEXT_PRESETS));
 		choices.add(TEXT_CUSTOM);
 		String current = o.deathText.isBlank() ? TEXT_OFF
 				: java.util.List.of(TEXT_PRESETS).contains(o.deathText) ? o.deathText : TEXT_CUSTOM;
-		this.addRenderableWidget(CycleButton.builder((String c) -> Component.literal(c), current)
+		CycleButton<String> text = panel(CycleButton.builder((String c) -> Component.literal(c), current)
 				.withValues(choices)
 				.create(x, y, w, 20, Component.literal("Big text"), (button, value) -> {
 					if (value.equals(TEXT_OFF)) o.deathText = "";
@@ -662,62 +760,78 @@ public class SettingsScreen extends Screen {
 					else o.deathText = value;
 					this.rebuildWidgets();
 				}));
+		text.setTooltip(tip(o.customScreen ? "Big text in the middle of your screen when you die.\nYour own: type anything."
+				: "Needs the Cinematic death screen.\nMinecraft's own death screen stays fully vanilla."));
+		text.active = o.customScreen;
 		y += ROW;
-
 		if (current.equals(TEXT_CUSTOM)) {
-			EditBox box = this.addRenderableWidget(new EditBox(this.font, x, y, w, 20, Component.literal("Your text")));
+			EditBox box = panel(new EditBox(this.font, x, y, w, 20, Component.literal("Your text")));
 			box.setMaxLength(32);
 			box.setValue(o.deathText);
-			box.setResponder(text -> {
-				o.deathText = text;
-				customTextMemory = text;
+			box.setResponder(t -> {
+				o.deathText = t;
+				customTextMemory = t;
 			});
 			y += ROW;
 		}
-
-		boolean textOn = !o.deathText.isBlank();
-		CycleButton<TextAnimation> anim = this.addRenderableWidget(CycleButton.builder((TextAnimation a) -> Component.literal(a.label), o.textAnimation)
+		boolean textOn = !o.deathText.isBlank() && o.customScreen; // big text and killer info only on the Cinematic screen
+		CycleButton<TextAnimation> anim = panel(CycleButton.builder((TextAnimation a) -> Component.literal(a.label), o.textAnimation)
 				.withValues(TextAnimation.values())
 				.create(x, y, half, 20, Component.literal("Animation"), (button, value) -> o.textAnimation = value));
-		anim.active = textOn;
-		ValueSlider size = this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Size", 50, 300, 10,
+		anim.setTooltip(tip("How the text comes in."));
+		ValueSlider size = panel(new ValueSlider(x2, y, half, 20, "Size", 50, 300, 10,
 				v -> v + "%", () -> o.textSize, v -> o.textSize = v, () -> {
 		}));
+		size.setTooltip(tip("How big the text is."));
 		y += ROW;
-
-		this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Shows after", 0, 60, 5,
+		ValueSlider shows = panel(new ValueSlider(x, y, half, 20, "Shows after", 0, 60, 5,
 				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0), () -> o.textDelayTicks, v -> o.textDelayTicks = v, () -> {
 		}));
-		this.addRenderableWidget(CycleButton.builder((KillerInfo k) -> Component.literal(k.label), o.killerInfo)
+		shows.setTooltip(tip("How long after you die the text shows up."));
+		CycleButton<KillerInfo> killer = panel(CycleButton.builder((KillerInfo k) -> Component.literal(k.label), o.killerInfo)
 				.withValues(KillerInfo.values())
 				.create(x2, y, half, 20, Component.literal("Killer"), (button, value) -> o.killerInfo = value));
+		killer.setTooltip(tip(o.customScreen ? "Shows who killed you under the text, or what did (Gravity, Lava...)."
+				: "Needs the Cinematic death screen."));
+		anim.active = size.active = shows.active = textOn;
+		killer.active = o.customScreen;
 		y += ROW;
-
-		// the same colour choice as the effects: Auto (red) / Custom (colour box + code) / Rainbow
-		CycleButton<ColorMode> colorMode = this.addRenderableWidget(CycleButton.builder((ColorMode m) -> Component.literal(m.label), o.textColorMode)
+		// colour: the same as the effect's (Default / Custom with swatch, code and Palette / Rainbow)
+		CycleButton<ColorMode> colorMode = panel(CycleButton.builder((ColorMode m) -> Component.literal(m.label), o.textColorMode)
 				.withValues(ColorMode.values())
 				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
 					o.textColorMode = value;
 					this.rebuildWidgets();
 				}));
+		colorMode.setTooltip(tip("Default: red.\nCustom: pick your own.\nRainbow: the colours keep changing."));
 		colorMode.active = textOn;
 		if (textOn && o.textColorMode == ColorMode.CUSTOM) {
-			hexBox = this.addRenderableWidget(new EditBox(this.font, x2, y, half, 20, Component.literal("Colour code")));
+			int codeWidth = 54;
+			swatchX = x2;
+			swatchY = y;
+			swatchColor = () -> o.textColor;
+			hexBox = panel(new EditBox(this.font, x2 + 24, y, codeWidth, 20, Component.literal("Colour code")));
 			hexBox.setMaxLength(7);
 			hexBox.setValue(hex(o.textColor));
-			hexBox.setResponder(text -> {
+			hexBox.setTooltip(tip("Colour code, like #FF0000 for red."));
+			hexBox.setResponder(t -> {
 				if (updatingColor) return;
-				Integer parsed = parseHex(text);
+				Integer parsed = parseHex(t);
 				if (parsed == null) return;
 				o.textColor = parsed;
 				updatingColor = true;
 				if (picker != null) picker.setColor(parsed);
 				updatingColor = false;
 			});
-			int pickerY = y + ROW;
-			int pickerHeight = Math.min(80, panelBottom() - pickerY);
-			if (pickerHeight >= 40) {
-				picker = this.addRenderableWidget(new ColorPickerWidget(x, pickerY, w, pickerHeight, o.textColor, rgb -> {
+			Button toggle = panel(Button.builder(Component.literal(colourPickerOpen ? "Close palette ▲" : "Palette ▼"), b -> {
+				colourPickerOpen = !colourPickerOpen;
+				scrollToPicker = colourPickerOpen;
+				this.rebuildWidgets();
+			}).bounds(x2 + 24 + codeWidth + 4, y, half - 24 - codeWidth - 4, 20).build());
+			toggle.setTooltip(tip(colourPickerOpen ? "Closes the colour palette." : "Opens a colour palette to pick the colour with the mouse."));
+			y += ROW;
+			if (colourPickerOpen) {
+				picker = panel(new ColorPickerWidget(x, y, w, 90, o.textColor, rgb -> {
 					o.textColor = rgb;
 					if (hexBox != null) {
 						updatingColor = true;
@@ -725,55 +839,100 @@ public class SettingsScreen extends Screen {
 						updatingColor = false;
 					}
 				}));
-				y = pickerY + pickerHeight - ROW;
+				y += 94;
 			}
+		} else {
+			y += ROW;
 		}
-		y += ROW;
 		ownDeathHelpY = y + 4;
+		contentBottom = Math.max(contentBottom, ownDeathHelpY + 26 + panelScroll);
 	}
+
+	private void initOwnDeathRespawn(int y) {
+		ModConfig.OwnDeathSettings o = pendingOwnDeath;
+		int x = left(), half = half(), x2 = left() + half + 4, w = panelWidth();
+
+		// ---- Auto respawn
+		y = section("Auto respawn", y, false);
+		CycleButton<AutoRespawnMode> auto = panel(CycleButton.builder(
+						(AutoRespawnMode m) -> Component.literal(m.label), o.autoRespawnMode)
+				.withValues(AutoRespawnMode.values())
+				.create(x, y, half, 20, Component.literal("Auto respawn"), (button, value) -> {
+					o.autoRespawnMode = value;
+					this.rebuildWidgets();
+				}));
+		auto.setTooltip(tip("Server default: if the server has instant respawn, you respawn by itself after the animation.\n"
+				+ "On: fades to black and respawns you by itself (needs the Cinematic death screen).\n"
+				+ "Off: always the death screen with buttons."));
+		ValueSlider after = panel(new ValueSlider(x2, y, half, 20, "Respawn after", 0, 200, 10,
+				ticks -> String.format(Locale.ROOT, "%.1fs", ticks / 20.0), () -> o.buttonDelayTicks, v -> o.buttonDelayTicks = v, () -> {
+		}));
+		after.setTooltip(tip("With auto respawn On: how long you watch before you respawn."));
+		after.active = o.autoRespawnMode == AutoRespawnMode.ON && o.customScreen;
+		y += ROW;
+
+		// ---- Respawn animation
+		y = section("Respawn animation", y, true);
+		CycleButton<RespawnAnimation> anim = panel(CycleButton.builder((RespawnAnimation r) -> Component.literal(r.label), o.respawnAnim)
+				.withValues(RespawnAnimation.values())
+				.create(x, y, w, 20, Component.literal("Respawn animation"), (button, value) -> {
+					o.respawnAnim = value;
+					this.rebuildWidgets();
+				}));
+		anim.setTooltip(tip("How the camera comes back into your eyes after you respawn."));
+		y += ROW;
+		ValueSlider rDistance = panel(new ValueSlider(x, y, half, 20, "Distance", 2, 20, 1,
+				v -> v + " blocks", () -> o.respawnDistance, v -> o.respawnDistance = v, () -> {
+		}));
+		rDistance.setTooltip(tip("How far away the respawn animation starts."));
+		ValueSlider rSpeed = panel(new ValueSlider(x2, y, half, 20, "Speed", 25, 300, 5,
+				v -> v + "%", () -> o.respawnSpeed, v -> o.respawnSpeed = v, () -> {
+		}));
+		rSpeed.setTooltip(tip("How fast the camera flies back into your eyes."));
+		rDistance.active = rSpeed.active = o.respawnAnim != RespawnAnimation.OFF;
+		y += ROW;
+		// with auto respawn, the screen comes back from black after you respawn
+		ValueSlider fadeIn = panel(new ValueSlider(x, y, half, 20, "Fade in", 2, 40, 1,
+				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0), () -> o.fadeInTicks, v -> o.fadeInTicks = v, () -> {
+		}));
+		fadeIn.setTooltip(tip("With auto respawn: how long the screen takes to come back from black after you respawn."));
+		fadeIn.active = o.autoRespawnMode != AutoRespawnMode.OFF && o.customScreen;
+		y += ROW;
+
+		ownDeathHelpY = y + 4;
+		contentBottom = Math.max(contentBottom, ownDeathHelpY + 26 + panelScroll);
+	}
+
+	private static String percentOrOff(int value) {
+		return value == 0 ? "Off" : value + "%";
+	}
+
+	private static final String[] TEXT_PRESETS = {"ELIMINATED", "GAME OVER", "DEFEATED", "GG", "KO", "R.I.P."};
+	private static final String TEXT_OFF = "Off", TEXT_CUSTOM = "Your own";
 
 	/** what you typed for "Your own", kept while you click through the other texts */
 	private String customTextMemory = "";
 
-	private void addToggle(String label, boolean value, java.util.function.Consumer<Boolean> setter, int x, int y, int width) {
-		this.addRenderableWidget(CycleButton.onOffBuilder(value)
-				.create(x, y, width, 20, Component.literal(label), (button, v) -> setter.accept(v)));
-	}
-
+	/** Grey help under the settings of My own death (only the useful bits). */
 	private void drawOwnDeathHelp(Gfx g) {
 		ModConfig.OwnDeathSettings o = pendingOwnDeath;
-		String camera = switch (o.camera) {
-			case FIRST_PERSON -> "Camera stays in your eyes, like normal.";
-			case PULL_BACK -> "Camera pulls back and up, looking at your body.";
-			case FLY_UP -> "Camera rises up and tips forward to look down.";
-			case CIRCLE -> "Camera slowly circles around your body.";
-			case LOOK_AT_KILLER -> "You turn to look at whoever killed you.";
-		};
-		String screen = switch (o.autoRespawnMode) {
-			case ON -> o.customScreen ? "Fades to black and respawns you by itself." : "Auto respawn On needs the Cinematic screen.";
-			case OFF -> "Always shows the death screen, even where respawn is instant.";
-			case SERVER_DEFAULT -> "Follows the server: if it has instant respawn, you respawn by itself after the animation.";
-		};
-		if (presetsLineY >= 0 && ownDeathPage == 4) {
-			g.footerSeparator(left(), presetsLineY, panelWidth());
-		}
-		if (ownDeathEffectsLabelY >= 0 && ownDeathPage == 2) {
-			g.text(this.font, Component.literal("While you're dead:"), left(), ownDeathEffectsLabelY, WHITE);
-		}
-		int y = ownDeathHelpY;
-		String freeze = "While you're dead, everything around you freezes in place.";
 		String[] lines = switch (ownDeathPage) {
-			case 1 -> new String[]{camera, freeze, "Preview on stage shows your whole death from your own eyes."};
-			case 3 -> new String[]{"Killer info shows who killed you, or what (Gravity, Lava...).",
-					"In the preview it shows you."};
-			case 4 -> new String[]{lastPreset == null ? "Pick a look with one click. Hover to see what it does."
-					: "\"" + lastPreset + "\" is on. Changing anything on the other pages makes it Custom.",
-					"Presets don't change your death screen or auto respawn."};
-			default -> new String[]{screen, "Hover the buttons for more. Preview on stage shows it all."};
+			case 1 -> new String[]{"While you're dead, everything around you freezes in place."};
+			case 2 -> new String[]{o.customScreen ? "Killer info shows who killed you, or what (Gravity, Lava...). In the preview it shows you."
+					: "!Big text and killer info need the Cinematic death screen."};
+			case 3 -> new String[]{switch (o.autoRespawnMode) {
+				case ON -> o.customScreen ? "Fades to black and respawns you by itself." : "Auto respawn On needs the Cinematic death screen.";
+				case OFF -> "Always shows the death screen, even where respawn is instant.";
+				case SERVER_DEFAULT -> "Follows the server: if it has instant respawn, you respawn by itself after the animation.";
+			}};
+			default -> new String[0];
 		};
+		int y = ownDeathHelpY + scrollShift(), bottom = panelBottom();
 		for (String line : lines) {
+			boolean warning = line.startsWith("!"); // lines starting with ! are warnings (red)
+			if (warning) line = line.substring(1);
 			for (var part : this.font.split(Component.literal(line), panelWidth())) {
-				g.text(this.font, part, left(), y, GREY);
+				if (y >= panelTop && y + 9 <= bottom) g.text(this.font, part, left(), y, warning ? 0xFFFF5555 : GREY);
 				y += 10;
 			}
 			y += 3;
@@ -933,8 +1092,7 @@ public class SettingsScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (!pickingSound && tab != null && mouseX < left() + panelWidth() + 4 && maxScroll() > 0) {
-			panelScroll = Math.max(0, Math.min(maxScroll(), panelScroll - (int) Math.signum(scrollY) * 16));
-			this.rebuildWidgets();
+			setPanelScroll(panelScroll - (int) Math.signum(scrollY) * 16);
 			return true;
 		}
 		if (pickingSound && mouseX < left() + panelWidth()) {
@@ -974,12 +1132,15 @@ public class SettingsScreen extends Screen {
 			here.active = !cameraPage;
 			Button inWorld = this.addRenderableWidget(Button.builder(Component.literal("Preview on stage"), button -> {
 				PreviewPanel.stopListSound();
+				WorldPreview.ownEffectNote = target == Target.MY_DEATH && !cameraPage; // shows "only the effect" on the stage
 				if (cameraPage) WorldPreview.startAsYou(pending.get(Target.MY_DEATH), pendingOwnDeath, this);
 				else WorldPreview.start(pending.get(target), target == Target.MOBS, this);
 			}).bounds(bx + bw + gap, y, bw, 20).build());
 			if (cameraPage) inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Plays your death on the stage, from your own eyes: the effect, the camera and the respawn animation.\n"
 							+ "Only you can see it. Esc stops it.")));
+			else if (target == Target.MY_DEATH) inWorld.setTooltip(tip("Plays only the effect on the stage, seen from the side.\n"
+					+ "The Camera, Screen and Respawn steps show your whole death from your own eyes."));
 			else inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Plays it for real on a stage high above you. Only you can see it.\n"
 							+ "Esc stops it. The settings come back by themselves.")));
@@ -1079,25 +1240,27 @@ public class SettingsScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics) {
 		super.extractBackground(graphics);
-		drawPreview(new Gfx(graphics));
+		Gfx g = new Gfx(graphics);
+		drawPreview(g);
+		draw(g); // names, lines and notes under the widgets (so an open dropdown covers them)
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
-		draw(new Gfx(graphics));
 	}
 	//?} else {
 	/*@Override
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.renderBackground(graphics, mouseX, mouseY, delta);
-		drawPreview(new Gfx(graphics));
+		Gfx g = new Gfx(graphics);
+		drawPreview(g);
+		draw(g); // names, lines and notes under the widgets (so an open dropdown covers them)
 	}
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
-		draw(new Gfx(graphics));
 	}
 	*///?}
 
@@ -1118,6 +1281,12 @@ public class SettingsScreen extends Screen {
 		g.fill(px1 - 1, py1, px1, py2, 0xFF505868);
 		g.fill(px2, py1, px2 + 1, py2, 0xFF505868);
 		g.text(this.font, previews.get(tab).title(), px1 + 4, py1 + 4, 0xFFC0C8D8);
+		if (tab == Target.MY_DEATH && ownDeathPage == 0 && !pickingSound) {
+			for (var part : this.font.split(Component.literal("Only the effect. Camera, Screen and Respawn show your whole death on the stage."), px2 - px1 - 8)) {
+				py1 += 10;
+				g.text(this.font, part, px1 + 4, py1 + 4, 0xFF909AAA);
+			}
+		}
 	}
 
 	private void draw(Gfx g) {
@@ -1157,32 +1326,48 @@ public class SettingsScreen extends Screen {
 			return;
 		}
 
-		// My own death: a line under the page buttons
-		if (tab == Target.MY_DEATH && !pickingSound) g.footerSeparator(left(), TOP + ROW + 1, panelWidth());
+		// My own death: a line under Preset, arrows between the steps, and what the open step is about
+		if (tab == Target.MY_DEATH && !pickingSound && timelineLineY >= 0) {
+			g.footerSeparator(left(), timelineLineY, panelWidth());
+			for (int ax : timelineArrows) g.centeredText(this.font, Component.literal("→"), ax, timelineArrowY, GREY);
+			int ay = ownDeathAboutY;
+			for (var part : this.font.split(Component.literal(STEP_ABOUT[ownDeathPage]), panelWidth())) {
+				g.text(this.font, part, left(), ay, GREY);
+				ay += 10;
+			}
+			g.footerSeparator(left(), aboutLineY, panelWidth()); // between the timeline and the settings
+		}
 
 		ModConfig.TargetSettings s = pending.get(tab);
-		if (ownDeathHelpY >= 0) {
-			drawOwnDeathHelp(g);
-			return;
-		}
 		if (pickingSound) {
 			drawSoundListExtras(g);
 			return;
 		}
 		// sections: a line and a name, only where they're in view (the settings can scroll)
-		int bottom = panelBottom();
-		for (int lineY : panelLines) {
+		int bottom = panelBottom(), d = scrollShift();
+		for (int lineY0 : panelLines) {
+			int lineY = lineY0 + d;
 			if (lineY >= panelTop && lineY + 2 <= bottom) g.footerSeparator(left(), lineY, panelWidth());
 		}
 		for (Object[] t : panelTitles) {
-			int ty = (int) t[1];
+			int ty = (int) t[1] + d;
 			if (ty >= panelTop && ty + 9 <= bottom) g.text(this.font, Component.literal((String) t[0]), left(), ty, SECTION);
 		}
-		if (colourNoteY >= panelTop && colourNoteY + 9 <= bottom && s.style.usesColor && s.colorMode != ColorMode.CUSTOM) {
+		int colourNoteY = this.colourNoteY + d, soundHintY = this.soundHintY + d, swatchY = this.swatchY + d;
+		if (this.colourNoteY >= 0 && colourNoteY >= panelTop && colourNoteY + 9 <= bottom && s.style.usesColor && s.colorMode != ColorMode.CUSTOM) {
 			String note = s.colorMode == ColorMode.AUTO ? "Default: the style's own colours" : "Rainbow: every particle a random colour";
 			g.text(this.font, Component.literal(note), left(), colourNoteY, DARK_GREY);
 		}
-		if (soundHintY >= panelTop && soundHintY + 9 <= bottom) {
+		int particlesNoteY = this.particlesNoteY + d;
+		if (this.particlesNoteY >= 0) {
+			int py = particlesNoteY;
+			if (!particlesWarning.isEmpty()) { // Minecraft's own setting hides some: red
+				if (py >= panelTop && py + 9 <= bottom) g.text(this.font, Component.literal(particlesWarning), left(), py, 0xFFFF5555);
+				py += 10;
+			}
+			if (py >= panelTop && py + 9 <= bottom) g.text(this.font, Component.literal(particlesNote), left(), py, DARK_GREY);
+		}
+		if (this.soundHintY >= 0 && soundHintY >= panelTop && soundHintY + 9 <= bottom) {
 			if (s.customSound.startsWith("rogos-death-animations:my.") && !MySounds.packOn()) {
 				// one of your own sounds, but its resource pack is turned off
 				g.text(this.font, Component.literal("Sound pack is off, this custom sound won't play."), soundHintX, soundHintY, 0xFFFF5555);
@@ -1190,20 +1375,13 @@ public class SettingsScreen extends Screen {
 				g.text(this.font, Component.literal("↑ Click to change").withStyle(ChatFormatting.UNDERLINE), soundHintX, soundHintY, GREY);
 			}
 		}
-		if (swatchY >= panelTop && swatchY + 20 <= bottom) {
+		if (this.swatchY >= 0 && swatchY >= panelTop && swatchY + 20 <= bottom) {
 			g.fill(swatchX, swatchY, swatchX + 20, swatchY + 20, 0xFFA0A0A0);       // light frame, like a text box
 			g.fill(swatchX + 1, swatchY + 1, swatchX + 19, swatchY + 19, 0xFF000000);
-			g.fill(swatchX + 2, swatchY + 2, swatchX + 18, swatchY + 18, 0xFF000000 | (s.color & 0xFFFFFF));
+			int colour = swatchColor == null ? s.color : swatchColor.getAsInt();
+			g.fill(swatchX + 2, swatchY + 2, swatchX + 18, swatchY + 18, 0xFF000000 | (colour & 0xFFFFFF));
 		}
-		// scroll bar on the right edge of the settings while they're longer than the screen
-		int max = maxScroll();
-		if (max > 0) {
-			int trackX = left() + panelWidth() + 2, trackTop = panelTop, trackH = bottom - panelTop;
-			int barH = Math.max(16, trackH * trackH / (trackH + max));
-			int barY = trackTop + (trackH - barH) * panelScroll / max;
-			g.fill(trackX, trackTop, trackX + 2, bottom, 0x40FFFFFF);
-			g.fill(trackX, barY, trackX + 2, barY + barH, 0xFFC0C0C0);
-		}
+		if (ownDeathHelpY >= 0) drawOwnDeathHelp(g);
 	}
 
 	private int soundTabsLineY = -1, soundAboutY = -1;

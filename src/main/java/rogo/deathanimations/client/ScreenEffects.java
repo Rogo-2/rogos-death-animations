@@ -64,8 +64,13 @@ public final class ScreenEffects {
 		*///?}
 	}
 
-	/** Red edge and darkening, drawn over the game (and over our death screen). */
+	/** Red edge, dimming and the big text, drawn over the game (and over our death screen). */
 	public static void drawOverlay(Gfx g) {
+		drawOverlay(g, true);
+	}
+
+	/** text = false: only the red edge and dimming (over other screens, like "Are you sure you want to quit?"). */
+	public static void drawOverlay(Gfx g, boolean text) {
 		ModConfig.OwnDeathSettings s = active();
 		if (s == null) return;
 		Minecraft mc = Minecraft.getInstance();
@@ -93,6 +98,6 @@ public final class ScreenEffects {
 				g.fill(w - i - 2, 0, w - i, h, (a << 24) | red);
 			}
 		}
-		DeathText.draw(g, s, t, w, h);
+		if (text && s.customScreen) DeathText.draw(g, s, t, w, h); // Minecraft's own death screen stays 100% vanilla
 	}
 }

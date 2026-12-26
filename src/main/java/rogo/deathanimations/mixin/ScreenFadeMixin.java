@@ -32,7 +32,8 @@ public abstract class ScreenFadeMixin {
 
 	private void rda$draw(Gfx g) {
 		// our death screen draws the red edge / darkening under its buttons itself
-		if (!((Object) this instanceof OwnDeathScreen)) ScreenEffects.drawOverlay(g);
+		// (other screens, like the quit question, get the red edge / dimming but never the big text over their own words)
+		if (!((Object) this instanceof OwnDeathScreen)) ScreenEffects.drawOverlay(g, false);
 		ScreenFade.draw(g);
 	}
 }

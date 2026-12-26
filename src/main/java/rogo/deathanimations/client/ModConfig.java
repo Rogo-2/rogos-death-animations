@@ -42,6 +42,14 @@ public final class ModConfig {
 		public boolean customScreen = false;
 		/** how long before the buttons show up (or before the auto respawn) */
 		public int buttonDelayTicks = 40;
+		/** with Minecraft's own death screen: when its buttons turn on (Minecraft's default is 1 second) */
+		public int vanillaButtonDelayTicks = 20;
+		/** respawn animation: how far it starts (blocks) and how fast (percent) */
+		public int respawnDistance = 6;
+		public int respawnSpeed = 100;
+		/** auto respawn: fade to black before (ticks), fade back in after (ticks) */
+		public int fadeOutTicks = 15;
+		public int fadeInTicks = 12;
 		/** Server default / On (fade to black and respawn by itself, never in hardcore) / Off */
 		public AutoRespawnMode autoRespawnMode = AutoRespawnMode.SERVER_DEFAULT;
 		/** how the camera comes back into your eyes after respawning */
@@ -71,6 +79,11 @@ public final class ModConfig {
 			c.cameraSpeed = cameraSpeed;
 			c.customScreen = customScreen;
 			c.buttonDelayTicks = buttonDelayTicks;
+			c.vanillaButtonDelayTicks = vanillaButtonDelayTicks;
+			c.respawnDistance = respawnDistance;
+			c.respawnSpeed = respawnSpeed;
+			c.fadeOutTicks = fadeOutTicks;
+			c.fadeInTicks = fadeInTicks;
 			c.autoRespawnMode = autoRespawnMode;
 			c.respawnAnim = respawnAnim;
 			c.grayPercent = grayPercent;
@@ -105,6 +118,11 @@ public final class ModConfig {
 			cameraDistance = clamp(cameraDistance, 2, 20);
 			cameraSpeed = clamp(cameraSpeed, 25, 300);
 			buttonDelayTicks = clamp(buttonDelayTicks, 0, 200);
+			vanillaButtonDelayTicks = clamp(vanillaButtonDelayTicks, 0, 200);
+			respawnDistance = clamp(respawnDistance, 2, 20);
+			respawnSpeed = clamp(respawnSpeed, 25, 300);
+			fadeOutTicks = clamp(fadeOutTicks, 2, 40);
+			fadeInTicks = clamp(fadeInTicks, 2, 40);
 		}
 	}
 
