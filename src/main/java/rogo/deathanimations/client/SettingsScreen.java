@@ -161,34 +161,40 @@ public class SettingsScreen extends Screen {
 				.create(cx - 100, TOP + 6, 200, 20, Component.literal("Mod enabled"),
 						(button, value) -> pendingEnabled = value));
 
-		// how "Preview in world" is filmed (saved right away, like the zoom)
+		// how "Preview on stage" is filmed (saved right away, like the zoom)
 		int y = TOP + 6 + ROW * 4;
+		int col = 150, x1 = cx - col - 2, x2 = cx + 2;
+		generalPreviewLabelY = y - 13;
 		ModConfig config = ModConfig.get();
 		CycleButton<PreviewAngle> angle = this.addRenderableWidget(CycleButton.builder((PreviewAngle a) -> Component.literal(a.label), config.previewAngle)
 				.withValues(PreviewAngle.values())
-				.create(cx - 100, y, 98, 20, Component.literal("Angle"), (button, value) -> config.previewAngle = value));
+				.create(x1, y, col, 20, Component.literal("Angle"), (button, value) -> {
+					config.previewAngle = value;
+					this.rebuildWidgets(); // Circle speed only shows for Circle
+				}));
 		angle.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 				"Where the camera watches Preview on stage from: front, side, above, or circling around.")));
-		this.addRenderableWidget(new ValueSlider(cx + 2, y, 98, 20, "Distance", 2, 12, 1,
+		this.addRenderableWidget(new ValueSlider(x2, y, col, 20, "Distance", 2, 12, 1,
 				v -> v + " blocks", () -> config.previewDistance, v -> config.previewDistance = v, () -> {
 		}));
 		y += ROW;
-		this.addRenderableWidget(new ValueSlider(cx - 100, y, 98, 20, "Circle speed", 10, 120, 10,
-				v -> v + "°/s", () -> config.previewCircleSpeed, v -> config.previewCircleSpeed = v, () -> {
-		}));
-		this.addRenderableWidget(CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)
-				.create(cx + 2, y, 98, 20, Component.literal("Crosshair"), (button, value) -> config.previewHideCrosshair = value));
-		y += ROW;
 		CycleButton<PreviewTime> time = this.addRenderableWidget(CycleButton.builder((PreviewTime t) -> Component.literal(t.label), config.previewTime)
 				.withValues(PreviewTime.values())
-				.create(cx - 100, y, 98, 20, Component.literal("Time"), (button, value) -> config.previewTime = value));
+				.create(x1, y, col, 20, Component.literal("Time"), (button, value) -> config.previewTime = value));
 		time.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 				"Time of day during previews, only on your screen. Only works while you're in the Overworld.")));
+		this.addRenderableWidget(CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)
+				.create(x2, y, col, 20, Component.literal("Crosshair"), (button, value) -> config.previewHideCrosshair = value));
+		y += ROW;
 		CycleButton<Boolean> quality = this.addRenderableWidget(CycleButton.booleanBuilder(Component.literal("High"), Component.literal("Low"), config.previewStageHighQuality)
-				.create(cx + 2, y, 98, 20, Component.literal("Stage"), (button, value) -> config.previewStageHighQuality = value));
+				.create(x1, y, col, 20, Component.literal("Stage quality"), (button, value) -> config.previewStageHighQuality = value));
 		quality.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 				"High: the grass floor looks smooth everywhere. Low: fewer floor tiles, for slower computers.")));
-		generalPreviewLabelY = y - 2 * ROW - 13;
+		if (config.previewAngle == PreviewAngle.CIRCLE) {
+			this.addRenderableWidget(new ValueSlider(x2, y, col, 20, "Circle speed", 10, 120, 10,
+					v -> v + "°/s", () -> config.previewCircleSpeed, v -> config.previewCircleSpeed = v, () -> {
+			}));
+		}
 	}
 
 	private int generalPreviewLabelY = -1;
@@ -591,7 +597,7 @@ public class SettingsScreen extends Screen {
 			case SERVER_DEFAULT -> "Follows the server: if it has instant respawn, you respawn by itself after the animation.";
 		};
 		if (presetsLineY >= 0 && ownDeathPage == 4) {
-			g.fill(left(), presetsLineY, left() + panelWidth(), presetsLineY + 2, 0xFFB4BCCC);
+			g.footerSeparator(left(), presetsLineY, panelWidth());
 		}
 		if (ownDeathEffectsLabelY >= 0 && ownDeathPage == 2) {
 			g.text(this.font, Component.literal("While you're dead:"), left(), ownDeathEffectsLabelY, WHITE);
@@ -891,13 +897,14 @@ public class SettingsScreen extends Screen {
 
 	private void drawPreview(Gfx g) {
 		if (tab == null) return;
-		// separator lines: between Cancel and the preview buttons, and above Done / Cancel
-		int cancelEnd = left() + 2 * half() + 4;
-		int lineX = (cancelEnd + previewX1()) / 2;
-		g.fill(lineX - 1, this.height - 31, lineX + 1, this.height - 6, 0xFFB4BCCC);
-		g.fill(left(), this.height - 32, cancelEnd, this.height - 30, 0xFFB4BCCC);
 		int px1 = previewX1(), py1 = TOP, px2 = left() + totalWidth(), py2 = previewY2();
 		previews.get(tab).render(g, px1, py1, px2, py2);
+		// vanilla-style line above the bottom buttons (the same texture Minecraft's own menus use)
+		g.footerSeparator(0, this.height - 32, this.width);
+		// and a matching up-and-down line between Cancel and the preview buttons (same two colours as Minecraft's line)
+		int lineX = (left() + 2 * half() + 4 + previewX1()) / 2;
+		g.fill(lineX - 1, this.height - 30, lineX, this.height, 0xBF000000);
+		g.fill(lineX, this.height - 30, lineX + 1, this.height, 0x33FFFFFF);
 		g.fill(px1 - 1, py1 - 1, px2 + 1, py1, 0xFF505868);
 		g.fill(px1 - 1, py2, px2 + 1, py2 + 1, 0xFF505868);
 		g.fill(px1 - 1, py1, px1, py2, 0xFF505868);

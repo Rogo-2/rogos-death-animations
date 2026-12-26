@@ -102,6 +102,17 @@ public final class Gfx {
 		*///?}
 	}
 
+	/** Minecraft's own separator line (like above the buttons in vanilla menus), width pixels wide. */
+	public void footerSeparator(int x, int y, int width) {
+		//? if >=26.1 {
+		g.blit(GuiPipeline.TEXTURED, net.minecraft.client.gui.screens.Screen.FOOTER_SEPARATOR, x, y, 0F, 0F, width, 2, 32, 2);
+		//?} else {
+		/*net.minecraft.resources.Identifier texture = net.minecraft.client.Minecraft.getInstance().level == null
+				? net.minecraft.client.gui.screens.Screen.FOOTER_SEPARATOR : net.minecraft.client.gui.screens.Screen.INWORLD_FOOTER_SEPARATOR;
+		g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0F, 0F, width, 2, 32, 2);
+		*///?}
+	}
+
 	/** Draws a texture from an atlas (used for the real particle pictures), tinted with argb. */
 	public void sprite(TextureAtlasSprite sprite, int x, int y, int width, int height, int argb) {
 		//? if >=26.1 {
