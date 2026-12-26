@@ -1,5 +1,7 @@
 package rogo.deathanimations.client;
 
+import net.minecraft.world.phys.Vec3;
+
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -64,7 +66,84 @@ public final class WorldPreview {
 
 	/** During the camera preview your real player is hidden: the body standing in your place is drawn instead. */
 	public static boolean hidesYou() {
-		return asYou && dummy != null && ticks >= KILL_AT;
+		if (asYou) return dummy != null && ticks >= KILL_AT;
+		return dummy != null && returnTo != null; // the preview camera might see you: you're hidden
+	}
+
+	private static float faceYou;
+	private static long cameraStartNanos;
+
+	/**
+	 * The camera for the in-world preview (not the camera preview, that one uses the death camera):
+	 * from the front, the side, above, or circling the body, at the distance you set.
+	 */
+	public static DeathCamera.Pose cameraPose(float partialTick) {
+		if (asYou || dummy == null || returnTo == null) return null;
+		ModConfig config = ModConfig.get();
+		double distance = config.previewDistance;
+		Vec3 body = dummy.getPosition(partialTick).add(0, 0.9, 0);
+		double seconds = (System.nanoTime() - cameraStartNanos) / 1_000_000_000.0;
+
+		Vec3 pos;
+		switch (config.previewAngle) {
+			case SIDE -> {
+				// try both sides and use the one with more room; with walls on both sides, watch from the front
+				Vec3 right = spot(body, faceYou + 90F, distance, false);
+				Vec3 left = spot(body, faceYou - 90F, distance, false);
+				pos = right.distanceTo(body) >= left.distanceTo(body) ? right : left;
+				if (pos.distanceTo(body) < 1.6) pos = spot(body, faceYou, distance, false);
+			}
+			case ABOVE -> pos = spot(body, faceYou, distance, true);
+			case CIRCLE -> pos = spot(body, faceYou + (float) (seconds * config.previewCircleSpeed), distance, false);
+			default -> pos = spot(body, faceYou, distance, false);
+		}
+
+		// glide instead of jumping when a wall pushes the camera in or out (mostly while circling)
+		long now = System.nanoTime();
+		if (smoothPos == null) {
+			smoothPos = pos;
+		} else {
+			double dt = Math.min(0.1, (now - lastFrameNanos) / 1_000_000_000.0);
+			double k = 1.0 - Math.exp(-dt * 10.0);
+			smoothPos = smoothPos.add(pos.subtract(smoothPos).scale(k));
+		}
+		lastFrameNanos = now;
+		return DeathCamera.lookAt(smoothPos, body, true);
+	}
+
+	private static Vec3 smoothPos;
+	private static long lastFrameNanos;
+
+	/** Where the camera would be at this angle, stopped in front of walls. */
+	private static Vec3 spot(Vec3 body, float angle, double distance, boolean above) {
+		double r = Math.toRadians(angle);
+		Vec3 forward = new Vec3(-Math.sin(r), 0, Math.cos(r));
+		Vec3 want = above
+				? body.add(forward.scale(distance * 0.35)).add(0, distance, 0)        // high up, looking down
+				: body.add(forward.scale(distance)).add(0, 0.6 + distance * 0.15, 0); // around head height
+		return DeathCamera.clip(body, want);
+	}
+
+	/** Camera preview on the stage: before the death and after the respawn you look out of "your eyes" up there. */
+	public static DeathCamera.Pose stageEyePose(float partialTick) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!asYou || returnTo == null || !PreviewStage.active() || mc.player == null) return null;
+		Vec3 eye = PreviewStage.origin().add(0, mc.player.getEyeHeight(), 0);
+		return new DeathCamera.Pose(eye, mc.player.getViewYRot(partialTick), mc.player.getViewXRot(partialTick), false);
+	}
+
+	/** The time of day the sky shows: the one you picked while a preview plays, otherwise the real one. */
+	public static long previewTime(long real) {
+		// back to the real time 2 ticks before the end, so the world behind the settings has it again
+		if (returnTo == null || ticks >= endAt - 2) return real;
+		PreviewTime time = ModConfig.get().previewTime;
+		if (time == null || time.ticks < 0) return real;
+		return Math.floorDiv(real, 24000L) * 24000L + time.ticks; // same day (and moon), other time
+	}
+
+	/** True while a preview is playing and the crosshair should be hidden. */
+	public static boolean hidesCrosshair() {
+		return locksMovement() && ModConfig.get().previewHideCrosshair;
 	}
 
 	/** The camera preview, from the death until the "respawn" (screen effects show then). */
@@ -94,7 +173,9 @@ public final class WorldPreview {
 		LocalPlayer player = mc.player;
 		asYou = true;
 		cameraSettings = camera.copy();
-		dummy.snapTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+		Vec3 feet = PreviewStage.active() ? PreviewStage.origin() : player.position();
+		DeathCamera.stageOffset = feet.subtract(player.position());
+		dummy.snapTo(feet.x, feet.y, feet.z, player.getYRot(), player.getXRot());
 		dummy.setYHeadRot(player.getYHeadRot());
 		dummy.yBodyRot = player.yBodyRot;
 		dummy.yBodyRotO = player.yBodyRot;
@@ -113,11 +194,18 @@ public final class WorldPreview {
 		cleanUp(); // never mix in anything left from a preview you stopped early
 
 		// a spot in front of you, standing on the ground
-		double distance = Math.max(2.5, Math.min(10.0, 4.5 * 100.0 / ModConfig.get().previewZoom));
+		double distance = 4.0; // the body stands here; the preview camera then watches it from your settings
 		float yaw = player.getYRot();
 		double x = player.getX() - Math.sin(Math.toRadians(yaw)) * distance;
 		double z = player.getZ() + Math.cos(Math.toRadians(yaw)) * distance;
 		double y = findGround(level, x, player.getY(), z);
+		{
+			// on the stage high above you: nothing in the way, same view everywhere
+			Vec3 stage = PreviewStage.build(level, player);
+			x = stage.x;
+			y = stage.y;
+			z = stage.z;
+		}
 
 		LivingEntity body;
 		if (zombie) {
@@ -136,7 +224,9 @@ public final class WorldPreview {
 			};
 		}
 		body.setId(nextId--);
-		float faceYou = yaw + 180F;
+		faceYou = yaw + 180F;
+		cameraStartNanos = System.nanoTime();
+		smoothPos = null;
 		body.snapTo(x, y, z, faceYou, 0F);
 		body.setYHeadRot(faceYou);
 		body.yBodyRot = faceYou;
@@ -154,32 +244,58 @@ public final class WorldPreview {
 		sounds.add(SoundEvents.ZOMBIE_DEATH.location());
 		returnTo = settingsScreen;
 		ticks = 0;
+		escaping = false;
+		ScreenFade.holdBlack(); // starts black and fades in once the stage is drawn: no flash
 		int effectTicks = settings.style.hidesBody ? 20 : settings.durationTicks;
 		endAt = KILL_AT + effectTicks + AFTER;
 		Screens.open(null);
 	}
 
 	/** Every tick. */
+	/** Esc was pressed: the preview keeps playing while it fades out, like the normal end. */
+	private static boolean escaping = false;
+
+	/**
+	 * Called before any screen opens. During a preview, Esc's pause menu (or anything else) doesn't open at all:
+	 * the preview fades out like its normal end instead, and the settings come back.
+	 */
+	public static boolean blocksScreen(Screen screen) {
+		if (screen == null || returnTo == null || screen == returnTo || ticks <= 2) return false;
+		startEscape();
+		return true;
+	}
+
+	private static void startEscape() {
+		if (escaping) return;
+		escaping = true;
+		endAt = Math.min(endAt, ticks + 10); // black after 5 ticks, real time at 8, settings at 10
+		ScreenFade.fadeOut(5);
+	}
+
 	public static void tick() {
 		if (dummy == null && returnTo == null) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || (dummy != null && dummy.level() != mc.level)) {
 			dummy = null;
 			returnTo = null;
+			PreviewStage.remove();
+			DeathCamera.stageOffset = Vec3.ZERO;
 			return;
 		}
 		ticks++;
+		if (ticks == 2) ScreenFade.fadeIn(6);
+		if (ticks == endAt - 9) ScreenFade.fadeOut(5); // fade out at the end; fully black before the time switches back
 
 		if (asYou && ticks == KILL_AT) {
 			DeathCamera.startPreview(cameraSettings, dummy.position(), dummy.getYRot(), dummy.getXRot(), dummy.getEyeHeight());
 		}
 		if (asYou && ticks == respawnAt) {
 			// "respawn": the body goes, the camera comes back into your eyes
-			if (cameraSettings.autoRespawnMode == AutoRespawnMode.ON) ScreenFade.fadeIn(12);
+			if (cameraSettings.autoRespawnMode == AutoRespawnMode.ON && !escaping) ScreenFade.fadeIn(12);
 			removeDummy();
 			DeathCamera.endPreview();
 		}
-		if (asYou && cameraSettings.autoRespawnMode == AutoRespawnMode.ON && ticks == respawnAt - 15) {
+		if (asYou && !escaping && cameraSettings.autoRespawnMode == AutoRespawnMode.ON && ticks == respawnAt - 15) {
 			ScreenFade.fadeOut(15);
 		}
 
@@ -194,15 +310,21 @@ public final class WorldPreview {
 			}
 		}
 
-		// done, or you pressed Esc / opened something: back to the settings
-		boolean somethingOpened = ticks > 2 && Screens.current() != null;
-		if (ticks >= endAt || somethingOpened) {
-			if (somethingOpened) {
+		// fallback: if something still got a screen open, close it and fade out
+		if (ticks > 2 && Screens.current() != null) {
+			Screens.open(null);
+			startEscape();
+		}
+
+		// done: back to the settings
+		if (ticks >= endAt) {
+			if (escaping) {
 				DeathCamera.cancelPreview();
-				ScreenFade.clear();
+				escaping = false;
 			}
 			asYou = false;
 			cleanUp();
+			ScreenFade.clear();
 			Screen back = returnTo;
 			returnTo = null;
 			if (back != null) Screens.open(back);
@@ -213,6 +335,8 @@ public final class WorldPreview {
 	private static void cleanUp() {
 		Minecraft mc = Minecraft.getInstance();
 		removeDummy();
+		PreviewStage.remove();
+		DeathCamera.stageOffset = Vec3.ZERO;
 		asYou = false;
 		for (Identifier sound : sounds) mc.getSoundManager().stop(sound, null);
 		sounds.clear();

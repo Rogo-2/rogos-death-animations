@@ -156,14 +156,49 @@ public class SettingsScreen extends Screen {
 	}
 
 	private void initGeneral() {
+		int cx = this.width / 2;
 		this.addRenderableWidget(CycleButton.onOffBuilder(pendingEnabled)
-				.create(this.width / 2 - 100, TOP + 6, 200, 20, Component.literal("Mod enabled"),
+				.create(cx - 100, TOP + 6, 200, 20, Component.literal("Mod enabled"),
 						(button, value) -> pendingEnabled = value));
+
+		// how "Preview in world" is filmed (saved right away, like the zoom)
+		int y = TOP + 6 + ROW * 4;
+		ModConfig config = ModConfig.get();
+		CycleButton<PreviewAngle> angle = this.addRenderableWidget(CycleButton.builder((PreviewAngle a) -> Component.literal(a.label), config.previewAngle)
+				.withValues(PreviewAngle.values())
+				.create(cx - 100, y, 98, 20, Component.literal("Angle"), (button, value) -> config.previewAngle = value));
+		angle.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+				"Where the camera watches Preview on stage from: front, side, above, or circling around.")));
+		this.addRenderableWidget(new ValueSlider(cx + 2, y, 98, 20, "Distance", 2, 12, 1,
+				v -> v + " blocks", () -> config.previewDistance, v -> config.previewDistance = v, () -> {
+		}));
+		y += ROW;
+		this.addRenderableWidget(new ValueSlider(cx - 100, y, 98, 20, "Circle speed", 10, 120, 10,
+				v -> v + "°/s", () -> config.previewCircleSpeed, v -> config.previewCircleSpeed = v, () -> {
+		}));
+		this.addRenderableWidget(CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)
+				.create(cx + 2, y, 98, 20, Component.literal("Crosshair"), (button, value) -> config.previewHideCrosshair = value));
+		y += ROW;
+		CycleButton<PreviewTime> time = this.addRenderableWidget(CycleButton.builder((PreviewTime t) -> Component.literal(t.label), config.previewTime)
+				.withValues(PreviewTime.values())
+				.create(cx - 100, y, 98, 20, Component.literal("Time"), (button, value) -> config.previewTime = value));
+		time.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+				"Time of day during previews, only on your screen. Only works while you're in the Overworld.")));
+		CycleButton<Boolean> quality = this.addRenderableWidget(CycleButton.booleanBuilder(Component.literal("High"), Component.literal("Low"), config.previewStageHighQuality)
+				.create(cx + 2, y, 98, 20, Component.literal("Stage"), (button, value) -> config.previewStageHighQuality = value));
+		quality.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+				"High: the grass floor looks smooth everywhere. Low: fewer floor tiles, for slower computers.")));
+		generalPreviewLabelY = y - 2 * ROW - 13;
 	}
+
+	private int generalPreviewLabelY = -1;
 
 	private void initTarget(Target target) {
 		ModConfig.TargetSettings s = pending.get(target);
 		PreviewPanel preview = previews.get(target);
+		// hold the mouse on the preview and drag left / right to turn the model
+		this.addRenderableWidget(new PreviewDragWidget(previewX1(), TOP, left() + totalWidth() - previewX1(), previewY2() - TOP,
+				dx -> preview.addTurn(dx * 1.5)));
 		Runnable changed = () -> preview.restart(false);
 		int x = left(), half = half(), x2 = left() + half + 4, y = TOP, w = panelWidth();
 		DeathStyle style = s.style;
@@ -564,13 +599,13 @@ public class SettingsScreen extends Screen {
 		int y = ownDeathHelpY;
 		String freeze = "While you're dead, everything around you freezes in place.";
 		String[] lines = switch (ownDeathPage) {
-			case 1 -> new String[]{camera, freeze, "Preview in world shows your whole death from your own eyes."};
+			case 1 -> new String[]{camera, freeze, "Preview on stage shows your whole death from your own eyes."};
 			case 3 -> new String[]{"Killer info shows who killed you, or what (Gravity, Lava...).",
 					"In the preview it shows you."};
 			case 4 -> new String[]{lastPreset == null ? "Pick a look with one click. Hover to see what it does."
 					: "\"" + lastPreset + "\" is on. Changing anything on the other pages makes it Custom.",
 					"Presets don't change your death screen or auto respawn."};
-			default -> new String[]{screen, "Hover the buttons for more. Preview in world shows it all."};
+			default -> new String[]{screen, "Hover the buttons for more. Preview on stage shows it all."};
 		};
 		for (String line : lines) {
 			for (var part : this.font.split(Component.literal(line), panelWidth())) {
@@ -747,22 +782,21 @@ public class SettingsScreen extends Screen {
 			int px1 = previewX1(), px2 = left() + totalWidth(), y = previewY2() + 4;
 			int gap = 4, bw = (px2 - px1 - 3 * gap) / 4;
 			boolean cameraPage = target == Target.MY_DEATH && ownDeathPage != 0; // camera, screen, text, presets: whole death
-			Button here = this.addRenderableWidget(Button.builder(Component.literal("Preview here"),
+			Button here = this.addRenderableWidget(Button.builder(Component.literal("Preview in box"),
 					button -> previews.get(target).restart(true)).bounds(px1, y, bw, 20).build());
 			here.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(cameraPage
-					? "The camera can only be previewed in the world." : "Plays it in this box.")));
+					? "The camera can only be previewed on the stage." : "Plays it in this box.")));
 			here.active = !cameraPage;
-			Button inWorld = this.addRenderableWidget(Button.builder(Component.literal("Preview in world"), button -> {
+			Button inWorld = this.addRenderableWidget(Button.builder(Component.literal("Preview on stage"), button -> {
 				PreviewPanel.stopListSound();
 				if (cameraPage) WorldPreview.startAsYou(pending.get(Target.MY_DEATH), pendingOwnDeath, this);
 				else WorldPreview.start(pending.get(target), target == Target.MOBS, this);
 			}).bounds(px1 + bw + gap, y, bw, 20).build());
 			if (cameraPage) inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-					"Plays your death from your own eyes: the effect, the camera and the respawn animation.\n"
+					"Plays your death on the stage, from your own eyes: the effect, the camera and the respawn animation.\n"
 							+ "Only you can see it. Esc stops it.")));
 			else inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-					"Plays it for real, a few blocks in front of you. Only you can see it.\n"
-							+ "Needs some open space: near a wall the body may appear in a different spot.\n"
+					"Plays it for real on a stage high above you. Only you can see it.\n"
 							+ "Esc stops it. The settings come back by themselves.")));
 			this.addRenderableWidget(Button.builder(Component.literal("Reset tab"), button -> {
 				lastPreset = null;
@@ -882,6 +916,9 @@ public class SettingsScreen extends Screen {
 		g.fill(tx + 4, TAB_Y + 21, tx + tabWidth - 4, TAB_Y + 23, 0xFFFFFF55);
 
 		if (tab == null) {
+			if (generalPreviewLabelY >= 0) {
+				g.centeredText(this.font, Component.literal("Preview on stage"), this.width / 2, generalPreviewLabelY, WHITE);
+			}
 			int y = TOP + 36;
 			g.centeredText(this.font, Component.literal("Each tab has its own style, colours, sound and preview."), this.width / 2, y, GREY);
 			g.centeredText(this.font, Component.literal("My kills = players you hit or blew up just before they died."), this.width / 2, y + 12, GREY);

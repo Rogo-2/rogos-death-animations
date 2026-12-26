@@ -150,6 +150,9 @@ public final class DeathCamera {
 		lookPitch = pitch0;
 	}
 
+	/** Camera preview on the stage: how far the stage is from you, so the respawn animation flies into "your eyes" up there. */
+	static Vec3 stageOffset = Vec3.ZERO;
+
 	public static boolean isActive() {
 		return active;
 	}
@@ -216,14 +219,16 @@ public final class DeathCamera {
 
 	/** The camera for this frame, or null to leave it alone. */
 	public static Pose pose(float partialTick) {
+		Pose preview = WorldPreview.cameraPose(partialTick); // the in-world preview's own camera
+		if (preview != null) return preview;
 		Pose pose = computePose(partialTick);
 		if (pose == null) {
 			nearEye = true;
-			return null;
+			return WorldPreview.stageEyePose(partialTick); // camera preview on the stage: your eyes are up there
 		}
 		// right at the start the camera is still in your head: stay first person so you don't see inside it
 		Vec3 eyeNow = respawning && Minecraft.getInstance().player != null
-				? Minecraft.getInstance().player.getEyePosition(partialTick) : eye;
+				? Minecraft.getInstance().player.getEyePosition(partialTick).add(stageOffset) : eye;
 		nearEye = eyeNow == null || pose.position().distanceTo(eyeNow) < 0.8;
 		return nearEye && pose.detached() ? new Pose(pose.position(), pose.yaw(), pose.pitch(), false) : pose;
 	}
@@ -294,8 +299,8 @@ public final class DeathCamera {
 		}
 		double out = 1 - ease(Math.min(1.0, t));    // 1 = far away, 0 = in your eyes
 		double distance = s.cameraDistance;
-		Vec3 eyeNow = player.getEyePosition(partialTick);
-		Vec3 bodyNow = player.getPosition(partialTick).add(0, 0.9, 0);
+		Vec3 eyeNow = player.getEyePosition(partialTick).add(stageOffset);
+		Vec3 bodyNow = player.getPosition(partialTick).add(0, 0.9, 0).add(stageOffset);
 		float yaw = player.getViewYRot(partialTick), pitch = player.getViewXRot(partialTick);
 
 		Pose far = switch (respawnMode) {
@@ -333,7 +338,7 @@ public final class DeathCamera {
 		return d;
 	}
 
-	private static Pose lookAt(Vec3 from, Vec3 to, boolean detached) {
+	static Pose lookAt(Vec3 from, Vec3 to, boolean detached) {
 		Vec3 d = to.subtract(from);
 		double horizontal = Math.sqrt(d.x * d.x + d.z * d.z);
 		float yaw = (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90.0);
@@ -342,7 +347,7 @@ public final class DeathCamera {
 	}
 
 	/** Stops the camera in front of walls instead of going inside them. */
-	private static Vec3 clip(Vec3 from, Vec3 to) {
+	static Vec3 clip(Vec3 from, Vec3 to) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return to;
 		BlockHitResult hit = mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));

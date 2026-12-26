@@ -36,6 +36,19 @@ public abstract class HudMixin {
 	}
 	*///?}
 
+	// no crosshair in the middle of the shot while a preview plays
+	//? if >=26.1 {
+	@Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+	private void rda$crosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (rogo.deathanimations.client.WorldPreview.hidesCrosshair()) ci.cancel();
+	}
+	//?} else {
+	/*@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+	private void rda$crosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+		if (rogo.deathanimations.client.WorldPreview.hidesCrosshair()) ci.cancel();
+	}
+	*///?}
+
 	private static void rda$draw(Gfx g) {
 		ScreenEffects.drawOverlay(g); // red edge / darkening
 		ScreenFade.draw(g);          // the fade to black goes over everything

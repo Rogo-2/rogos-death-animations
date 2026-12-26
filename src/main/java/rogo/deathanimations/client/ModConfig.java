@@ -168,6 +168,15 @@ public final class ModConfig {
 	public boolean enabled = true;
 	/** percent, how zoomed in the settings preview is (and how close the in-world preview stands) */
 	public int previewZoom = 100;
+	/** Preview on stage: where the camera watches from, and how far (blocks) */
+	public PreviewAngle previewAngle = PreviewAngle.FRONT;
+	public int previewDistance = 5;
+	/** degrees per second for the Circle angle */
+	public int previewCircleSpeed = 40;
+	public boolean previewHideCrosshair = true;
+	public PreviewTime previewTime = PreviewTime.WORLD;
+	/** High: smooth floor (about 3,400 tiles). Low: about 900 tiles, for slower computers. */
+	public boolean previewStageHighQuality = true;
 	public OwnDeathSettings ownDeath = new OwnDeathSettings();
 	/** sound ids you starred in the sound list */
 	public List<String> favoriteSounds = new ArrayList<>();
@@ -217,6 +226,10 @@ public final class ModConfig {
 		}
 		instance.targets = fixed;
 		instance.previewZoom = clamp(instance.previewZoom, 40, 250);
+		if (instance.previewAngle == null) instance.previewAngle = PreviewAngle.FRONT;
+		instance.previewDistance = clamp(instance.previewDistance, 2, 12);
+		instance.previewCircleSpeed = clamp(instance.previewCircleSpeed, 10, 120);
+		if (instance.previewTime == null) instance.previewTime = PreviewTime.WORLD;
 		if (instance.favoriteSounds == null) instance.favoriteSounds = new ArrayList<>();
 		if (instance.ownDeath == null) instance.ownDeath = new OwnDeathSettings();
 		instance.ownDeath.fix();

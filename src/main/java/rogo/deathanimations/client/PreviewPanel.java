@@ -53,6 +53,12 @@ public final class PreviewPanel {
 	private int lastTick = -1;
 	private boolean soundsThisLoop = false;
 	private boolean playing = false;
+	/** degrees you turned the model by dragging */
+	private float turn = 0F;
+
+	public void addTurn(double degrees) {
+		turn = (float) ((turn + degrees) % 360.0);
+	}
 	private int lightningUntil = -1;
 	private long boltSeed = 0L;
 
@@ -367,7 +373,7 @@ public final class PreviewPanel {
 		state.scale = 1F;
 		state.lightCoords = FULL_BRIGHT;
 		state.ageInTicks = time;
-		state.bodyRot = 180F + 25F; // turned a little, so it doesn't look flat
+		state.bodyRot = 180F + 25F + turn; // turned a little, so it doesn't look flat (+ how far you dragged it)
 		state.yRot = 0F;
 		state.xRot = 0F;
 		return state;
