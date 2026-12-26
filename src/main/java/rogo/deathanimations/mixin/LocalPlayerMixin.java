@@ -26,7 +26,7 @@ public abstract class LocalPlayerMixin {
 	@Inject(method = "shouldShowDeathScreen", at = @At("RETURN"), cancellable = true)
 	private void rda$alwaysShowDeath(CallbackInfoReturnable<Boolean> cir) {
 		ModConfig config = ModConfig.get();
-		if (!config.enabled) return;
+		if (!config.activeHere()) return;
 		boolean serverShows = cir.getReturnValueZ();
 		OwnDeath.rememberServerInstantRespawn(!serverShows);
 		boolean ours = config.ownDeath.customScreen;

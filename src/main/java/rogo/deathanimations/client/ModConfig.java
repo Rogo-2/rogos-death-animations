@@ -33,19 +33,19 @@ public final class ModConfig {
 
 	/** Settings only for your own death: the camera and the death screen. */
 	public static final class OwnDeathSettings {
-		public CameraMode camera = CameraMode.PULL_BACK;
+		public CameraMode camera = CameraMode.FIRST_PERSON; // defaults = like the mod isn't there
 		/** blocks */
 		public int cameraDistance = 6;
 		/** percent */
 		public int cameraSpeed = 100;
 		/** true = our death screen (buttons come after the animation), false = Minecraft's */
-		public boolean customScreen = true;
+		public boolean customScreen = false;
 		/** how long before the buttons show up (or before the auto respawn) */
 		public int buttonDelayTicks = 40;
 		/** Server default / On (fade to black and respawn by itself, never in hardcore) / Off */
 		public AutoRespawnMode autoRespawnMode = AutoRespawnMode.SERVER_DEFAULT;
 		/** how the camera comes back into your eyes after respawning */
-		public RespawnAnimation respawnAnim = RespawnAnimation.FLY_DOWN;
+		public RespawnAnimation respawnAnim = RespawnAnimation.OFF;
 		/** screen effects while you're dead, percent (0 = off). Black & white and blur go in steps of 25. */
 		public int grayPercent = 0;
 		public int blurPercent = 0;
@@ -112,7 +112,7 @@ public final class ModConfig {
 	public static final class TargetSettings {
 		public DeathStyle style = DeathStyle.VANILLA;
 		/** true = the body stops where it died, false = it keeps sliding with the knockback */
-		public boolean stopInPlace = true;
+		public boolean stopInPlace = false; // vanilla: the body keeps its speed (knockback, falling)
 		/** how long the body stays before it disappears */
 		public int durationTicks = VANILLA_DURATION_TICKS;
 		public ColorMode colorMode = ColorMode.AUTO;
@@ -166,6 +166,13 @@ public final class ModConfig {
 	}
 
 	public boolean enabled = true;
+	/** percent, for every sound the mod plays */
+	public int masterVolume = 100;
+	public ShowIn showIn = ShowIn.BOTH;
+	/** at most this many deaths get an effect at the same time (more get the vanilla death); 0 = no limit */
+	public int effectLimit = 0;
+	/** hover boxes on buttons (help); off for people who know the mod */
+	public boolean hoverBoxes = false;
 	/** percent, how zoomed in the settings preview is (and how close the in-world preview stands) */
 	public int previewZoom = 100;
 	/** Preview on stage: where the camera watches from, and how far (blocks) */
@@ -183,7 +190,7 @@ public final class ModConfig {
 	public Map<Target, TargetSettings> targets = defaults();
 
 	public static TargetSettings defaultFor(Target target) {
-		return new TargetSettings(target == Target.MY_KILLS ? DeathStyle.FADE : DeathStyle.VANILLA);
+		return new TargetSettings(DeathStyle.VANILLA); // everything starts vanilla, like the mod isn't there
 	}
 
 	private static Map<Target, TargetSettings> defaults() {
@@ -226,6 +233,9 @@ public final class ModConfig {
 		}
 		instance.targets = fixed;
 		instance.previewZoom = clamp(instance.previewZoom, 40, 250);
+		instance.masterVolume = clamp(instance.masterVolume, 0, 200);
+		if (instance.showIn == null) instance.showIn = ShowIn.BOTH;
+		instance.effectLimit = clamp(instance.effectLimit, 0, 100);
 		if (instance.previewAngle == null) instance.previewAngle = PreviewAngle.FRONT;
 		instance.previewDistance = clamp(instance.previewDistance, 2, 12);
 		instance.previewCircleSpeed = clamp(instance.previewCircleSpeed, 10, 120);
@@ -233,6 +243,20 @@ public final class ModConfig {
 		if (instance.favoriteSounds == null) instance.favoriteSounds = new ArrayList<>();
 		if (instance.ownDeath == null) instance.ownDeath = new OwnDeathSettings();
 		instance.ownDeath.fix();
+	}
+
+	/** True if the mod is on and allowed in this world (Singleplayer / Multiplayer setting). */
+	public boolean activeHere() {
+		if (!enabled) return false;
+		if (showIn == ShowIn.BOTH) return true;
+		boolean single = net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer();
+		return showIn == ShowIn.SINGLEPLAYER ? single : !single;
+	}
+
+	/** Reset everything: every setting back to how it was when the mod was installed. */
+	public static void resetAll() {
+		instance = new ModConfig();
+		save();
 	}
 
 	public static void save() {

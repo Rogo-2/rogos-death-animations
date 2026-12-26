@@ -18,6 +18,30 @@ public final class OwnDeathPresets {
 	}
 
 	public static final List<Preset> ALL = List.of(
+			new Preset("Default", "The mod's own default look", (e, o) -> {
+				ModConfig.TargetSettings d = ModConfig.defaultFor(Target.MY_DEATH);
+				e.style = d.style;
+				e.stopInPlace = d.stopInPlace;
+				e.durationTicks = d.durationTicks;
+				e.colorMode = d.colorMode;
+				e.color = d.color;
+				e.particleAmount = d.particleAmount;
+				e.particleSpeed = d.particleSpeed;
+				e.effectSize = d.effectSize;
+				e.soundVolume = d.soundVolume;
+				e.soundMode = d.soundMode;
+				e.customSound = d.customSound;
+				ModConfig.OwnDeathSettings f = new ModConfig.OwnDeathSettings();
+				camera(o, f.camera, f.cameraDistance, f.cameraSpeed, f.respawnAnim);
+				screen(o, f.grayPercent, f.blurPercent, f.redEdgePercent, f.darkenPercent);
+				o.deathText = f.deathText;
+				o.textAnimation = f.textAnimation;
+				o.textColor = f.textColor;
+				o.textColorMode = f.textColorMode;
+				o.textSize = f.textSize;
+				o.textDelayTicks = f.textDelayTicks;
+				o.killerInfo = f.killerInfo;
+			}),
 			new Preset("Clean", "Vanilla fall, camera pulls back, nothing else", (e, o) -> {
 				effect(e, DeathStyle.VANILLA, 30);
 				camera(o, CameraMode.PULL_BACK, 5, 100, RespawnAnimation.ZOOM_IN);

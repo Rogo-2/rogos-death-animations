@@ -302,7 +302,7 @@ public final class WorldPreview {
 		if (ticks == KILL_AT && dummy != null) {
 			dummy.hurtTime = 10;   // red flash, like a real hit
 			dummy.setHealth(0F);   // starts dying: the mod's normal death code takes over from here
-			if (settings.soundMode != SoundMode.OFF) {
+			if (!DeathSounds.replacesVanillaSound(settings)) { // Minecraft's death sound, only when that's the sound you picked
 				boolean zombie = dummy instanceof Zombie;
 				mc.level.playLocalSound(dummy.getX(), dummy.getY(), dummy.getZ(),
 						zombie ? SoundEvents.ZOMBIE_DEATH : SoundEvents.PLAYER_DEATH,

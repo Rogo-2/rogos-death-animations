@@ -160,7 +160,7 @@ public final class DeathCamera {
 	/** True while the death / respawn camera is moving your view (the mouse is ignored then). */
 	public static boolean controlsView() {
 		if (WorldPreview.locksMovement()) return true; // the whole camera preview: you just watch
-		if (!ModConfig.get().enabled) return false;
+		if (!ModConfig.get().activeHere()) return false;
 		return respawning || (active && settings().camera != CameraMode.FIRST_PERSON);
 	}
 
@@ -234,7 +234,7 @@ public final class DeathCamera {
 	}
 
 	private static Pose computePose(float partialTick) {
-		if (!ModConfig.get().enabled) return null;
+		if (!ModConfig.get().activeHere()) return null;
 		if (respawning) return respawnPose(partialTick);
 		if (!active) return null;
 		ModConfig.OwnDeathSettings s = settings();

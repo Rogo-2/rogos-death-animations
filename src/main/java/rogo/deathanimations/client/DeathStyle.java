@@ -37,4 +37,19 @@ public enum DeathStyle {
 		this.usesColor = usesColor;
 		this.hasSound = hasSound;
 	}
+
+	/** One line for the hover box. */
+	public String description() {
+		return switch (this) {
+			case VANILLA -> "Minecraft's normal death: falls over, then a white poof.";
+			case NONE -> "Gone instantly: no falling over, no poof.";
+			case FREEZE -> "The body freezes standing, then the poof.";
+			case FADE -> "The body stays upright and fades away.";
+			case EXPLODE -> "The body bursts into particles with a bang.";
+			case LAUNCH -> "The body shoots up into the sky with a firework.";
+			case LIGHTNING -> "Lightning strikes the body (only on your screen).";
+			case CRYSTAL_SHATTER -> "The body shatters like an end crystal, in your colour.";
+			case TOTEM_BURST -> "A burst of totem particles, like popping a totem.";
+		};
+	}
 }

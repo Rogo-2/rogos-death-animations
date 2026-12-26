@@ -25,7 +25,7 @@ public final class ScreenEffects {
 
 	/** The settings in use: the unsaved ones during a preview, the saved ones otherwise. Null when no effect should show. */
 	private static ModConfig.OwnDeathSettings active() {
-		if (!ModConfig.get().enabled) return null;
+		if (!ModConfig.get().activeHere()) return null;
 		if (WorldPreview.inPreviewDeath()) return WorldPreview.previewCameraSettings();
 		if (DeathCamera.sameDeath()) return ModConfig.get().ownDeath;
 		return null;

@@ -16,12 +16,14 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * "My sounds": .ogg files you put in config/rogos-death-animations/sounds.
+ * "Custom sounds": .ogg files you put in config/rogos-death-animations/sounds.
  * Minecraft can only play sounds from resource packs, so we build a small pack from that folder,
  * turn it on and reload (like F3+T).
  */
 public final class MySounds {
-	public static final String PACK_FOLDER = "Rogos Death Animations - My sounds";
+	public static final String PACK_FOLDER = "Rogos Death Animations - Custom sounds";
+	/** the pack's old name (before 1.0), removed when we build the new one */
+	private static final String OLD_PACK_FOLDER = "Rogos Death Animations - My sounds";
 	private static final String NAMESPACE = "rogos-death-animations";
 	private static List<String> ids = new ArrayList<>();
 
@@ -49,11 +51,23 @@ public final class MySounds {
 		return clean.isEmpty() ? "sound" : clean;
 	}
 
+	/** True if the sounds pack is turned on in Resource Packs (without it, your own sounds can't play). */
+	public static boolean packOn() {
+		return Minecraft.getInstance().getResourcePackRepository().getSelectedIds().contains("file/" + PACK_FOLDER);
+	}
+
 	/** Copies your .ogg files into the pack and writes its sound list. Returns how many sounds there are. */
 	public static int build() {
 		List<String> found = new ArrayList<>();
 		try {
 			Files.createDirectories(folder());
+			// the pack used to be called "My sounds": remove that old copy (the mod made it, nothing of yours is in it)
+			Path oldPack = packDir().getParent().resolve(OLD_PACK_FOLDER);
+			if (Files.exists(oldPack)) {
+				try (Stream<Path> walk = Files.walk(oldPack)) {
+					for (Path p : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
+				}
+			}
 			Path pack = packDir();
 			Path soundsDir = pack.resolve("assets").resolve(NAMESPACE).resolve("sounds").resolve("my");
 			// start clean, so removed files disappear too
@@ -85,14 +99,14 @@ public final class MySounds {
 			Files.writeString(pack.resolve("pack.mcmeta"), """
 					{
 					  "pack": {
-					    "description": "Your own sounds for Rogo's Death Animations",
+					    "description": "Custom sounds for Rogo's Death Animations",
 					    "min_format": 75,
 					    "max_format": 104
 					  }
 					}
 					""", StandardCharsets.UTF_8);
 		} catch (IOException e) {
-			DeathAnimations.LOGGER.warn("Couldn't build the My sounds pack", e);
+			DeathAnimations.LOGGER.warn("Couldn't build the Custom sounds pack", e);
 		}
 		found.sort(SoundList.BY_NAME);
 		ids = found;
@@ -128,7 +142,7 @@ public final class MySounds {
 					: new ProcessBuilder("xdg-open", path);
 			process.start();
 		} catch (IOException e) {
-			DeathAnimations.LOGGER.warn("Couldn't open the My sounds folder", e);
+			DeathAnimations.LOGGER.warn("Couldn't open the Custom sounds folder", e);
 		}
 	}
 }

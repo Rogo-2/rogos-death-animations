@@ -33,7 +33,7 @@ public final class OwnDeath {
 	public static Screen replaceScreen(Screen screen) {
 		if (!(screen instanceof DeathScreen deathScreen)) return screen;
 		ModConfig config = ModConfig.get();
-		if (!config.enabled) return screen;
+		if (!config.activeHere()) return screen;
 
 		if (current != null && DeathCamera.sameDeath()) {
 			// the same death (e.g. you clicked "Title screen" and then "No"): back to our screen, buttons ready
@@ -84,7 +84,7 @@ public final class OwnDeath {
 	 */
 	public static boolean freezeInsteadOfRemove(Entity entity) {
 		Minecraft mc = Minecraft.getInstance();
-		if (removing || entity == null || entity == mc.player || !ModConfig.get().enabled || !DeathCamera.sameDeath()) return false;
+		if (removing || entity == null || entity == mc.player || !ModConfig.get().activeHere() || !DeathCamera.sameDeath()) return false;
 		frozen.add(entity);
 		return true;
 	}

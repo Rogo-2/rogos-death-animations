@@ -102,6 +102,26 @@ public final class Gfx {
 		*///?}
 	}
 
+	/** Draws one of Minecraft's GUI sprites (like widget/tab_selected), stretched the vanilla way. */
+	public void guiSprite(net.minecraft.resources.Identifier sprite, int x, int y, int width, int height) {
+		//? if >=26.1 {
+		g.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, width, height);
+		//?} else {
+		/*g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
+		*///?}
+	}
+
+	/** Minecraft's line under a header (like under the tabs in Create World). */
+	public void headerSeparator(int x, int y, int width) {
+		//? if >=26.1 {
+		g.blit(GuiPipeline.TEXTURED, net.minecraft.client.gui.screens.Screen.HEADER_SEPARATOR, x, y, 0F, 0F, width, 2, 32, 2);
+		//?} else {
+		/*net.minecraft.resources.Identifier texture = net.minecraft.client.Minecraft.getInstance().level == null
+				? net.minecraft.client.gui.screens.Screen.HEADER_SEPARATOR : net.minecraft.client.gui.screens.Screen.INWORLD_HEADER_SEPARATOR;
+		g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0F, 0F, width, 2, 32, 2);
+		*///?}
+	}
+
 	/** Minecraft's own separator line (like above the buttons in vanilla menus), width pixels wide. */
 	public void footerSeparator(int x, int y, int width) {
 		//? if >=26.1 {

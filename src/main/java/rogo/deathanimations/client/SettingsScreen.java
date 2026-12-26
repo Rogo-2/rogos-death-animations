@@ -29,6 +29,8 @@ public class SettingsScreen extends Screen {
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GREY = 0xFFA0A0A0;
 	private static final int DARK_GREY = 0xFF808080;
+	/** section names (the same gold as Minecraft's headings) */
+	private static final int SECTION = 0xFFFFAA00;
 	private static final int ROW = 24;
 	private static final int LIST_ROW = 22;
 	private static final int TAB_Y = 17;
@@ -36,7 +38,7 @@ public class SettingsScreen extends Screen {
 	private static final int MARGIN = 10;
 
 	private enum SoundCategory {
-		SUGGESTED("Suggested"), EXTRA("Extra"), ALL("Minecraft"), OWN("My sounds"), FAVORITES("Favorites");
+		SUGGESTED("Suggested"), EXTRA("Extra"), ALL("Minecraft"), OWN("Custom sounds"), FAVORITES("Favorites");
 		final String label;
 
 		SoundCategory(String label) {
@@ -46,6 +48,10 @@ public class SettingsScreen extends Screen {
 
 	private final Screen lastScreen;
 	private boolean pendingEnabled;
+	private int pendingMasterVolume;
+	private ShowIn pendingShowIn;
+	private int pendingEffectLimit;
+	private boolean pendingHoverBoxes;
 	private final Map<Target, ModConfig.TargetSettings> pending = new EnumMap<>(Target.class);
 	private final Map<Target, PreviewPanel> previews = new EnumMap<>(Target.class);
 	private ModConfig.OwnDeathSettings pendingOwnDeath;
@@ -79,6 +85,10 @@ public class SettingsScreen extends Screen {
 		this.lastScreen = lastScreen;
 		ModConfig config = ModConfig.get();
 		this.pendingEnabled = config.enabled;
+		this.pendingMasterVolume = config.masterVolume;
+		this.pendingShowIn = config.showIn;
+		this.pendingEffectLimit = config.effectLimit;
+		this.pendingHoverBoxes = config.hoverBoxes;
 		this.pendingOwnDeath = config.ownDeath.copy();
 		for (Target target : Target.values()) {
 			ModConfig.TargetSettings copy = config.settingsFor(target).copy();
@@ -97,9 +107,9 @@ public class SettingsScreen extends Screen {
 		return MARGIN;
 	}
 
-	/** Settings take the left part (at most 260 wide), the preview gets everything else. */
+	/** Settings take a bit more than half (at most 340 wide), the preview gets the rest. */
 	private int panelWidth() {
-		return Math.min(260, (totalWidth() - 6) / 2);
+		return Math.min(340, (totalWidth() - 6) * 11 / 20);
 	}
 
 	private int half() {
@@ -115,9 +125,9 @@ public class SettingsScreen extends Screen {
 		return this.height - 32;
 	}
 
-	/** bottom of the settings / sound list on the left (lines up with the preview buttons) */
+	/** bottom of the settings / sound list on the left (Reset tab sits under it, above Cancel) */
 	private int panelBottom() {
-		return this.height - 34;
+		return this.height - 58;
 	}
 
 	@Override
@@ -130,80 +140,199 @@ public class SettingsScreen extends Screen {
 		presetsLineY = -1;
 		soundRows.clear();
 		starButtons.clear();
+		panelLines.clear();
+		panelTitles.clear();
+		contentBottom = 0;
+		panelTop = TOP;
+		colourNoteY = -1;
+		homeInfoY = -1;
+		swatchY = -1;
+		stageArrowX = -1;
+		hoverNoteY = -1;
 		addTabs();
 		if (tab == null) initGeneral();
 		else if (pickingSound) initSoundList(tab);
 		else initTarget(tab);
 		addBottomButtons();
+		if (!pendingHoverBoxes) {
+			for (var child : this.children()) if (child instanceof AbstractWidget w) w.setTooltip(null);
+		}
+		// the page got shorter (colour box closed): don't stay scrolled past the end
+		if (panelScroll > maxScroll()) {
+			panelScroll = maxScroll();
+			this.rebuildWidgets();
+		}
 	}
 
+	// ------------------------------------------------------------ hover boxes, sections, scrolling
+
+	/** Every hover box waits half a second, so they don't pop up while you just move the mouse across. */
+	@Override
+	protected <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidget(T widget) {
+		if (widget instanceof AbstractWidget w) w.setTooltipDelay(java.time.Duration.ofMillis(500));
+		return super.addRenderableWidget(widget);
+	}
+
+	/** A hover box. Each line of the text gets an empty line after it, so the parts stand apart. */
+	private static net.minecraft.client.gui.components.Tooltip tip(String text) {
+		return net.minecraft.client.gui.components.Tooltip.create(Component.literal(text.replace("\n", "\n\n")));
+	}
+
+	/** how far the settings on the left are scrolled down (only when the colour box makes them too long) */
+	private int panelScroll = 0;
+	/** where the scrolling part starts (under the page buttons on My own death) */
+	private int panelTop = TOP;
+	/** bottom of everything in the scrolling part, as if it wasn't scrolled */
+	private int contentBottom = 0;
+	private final List<Integer> panelLines = new ArrayList<>();
+	private final List<Object[]> panelTitles = new ArrayList<>();
+	private boolean colourPickerOpen = false;
+	private int colourNoteY = -1;
+	/** the small square that shows the colour, next to the colour code (-1 = none) */
+	private int swatchX = -1, swatchY = -1;
+
+	private int maxScroll() {
+		return Math.max(0, contentBottom - panelBottom());
+	}
+
+	/** Adds a widget to the scrolling settings part: hidden while it's scrolled out of view. */
+	private <T extends AbstractWidget> T panel(T widget) {
+		this.addRenderableWidget(widget);
+		contentBottom = Math.max(contentBottom, widget.getY() + widget.getHeight() + panelScroll);
+		if (widget.getY() < panelTop || widget.getY() + widget.getHeight() > panelBottom()) setVisible(widget, false);
+		return widget;
+	}
+
+	/** A section: a vanilla line (unless it's the first one), then its name. Returns where its first row goes. */
+	private int section(String title, int y, boolean line) {
+		if (line) {
+			panelLines.add(y + 1);
+			y += 8;
+		}
+		panelTitles.add(new Object[]{title, y});
+		return y + 12;
+	}
+
+	/** Tab order: Home first, My own death last. */
+	private static final Target[] TAB_ORDER = {Target.MY_KILLS, Target.OTHER_PLAYERS, Target.MOBS, Target.MY_DEATH};
+
 	private void addTabs() {
-		int count = Target.values().length + 1;
-		int tabWidth = (totalWidth() - (count - 1) * 2) / count;
+		int count = TAB_ORDER.length + 1;
+		int tabWidth = totalWidth() / count;
 		int x = left();
 		for (int i = 0; i < count; i++) {
-			Target target = i == 0 ? null : Target.values()[i - 1];
-			String label = target == null ? "General" : target.label;
-			Component text = target == tab ? Component.literal(label).withStyle(ChatFormatting.YELLOW) : Component.literal(label);
-			this.addRenderableWidget(Button.builder(text, button -> {
+			Target target = i == 0 ? null : TAB_ORDER[i - 1];
+			int width = i == count - 1 ? left() + totalWidth() - x : tabWidth; // the last one takes what's left
+			String label = target == null ? "Home" : target.label;
+			this.addRenderableWidget(new TabWidget(x, TAB_Y - 2, width, 24, Component.literal(label), target == tab, () -> {
 				tab = target;
 				pickingSound = false;
+				panelScroll = 0;
+				confirmingReset = false;
 				if (tab != null) previews.get(tab).restart(false);
 				this.rebuildWidgets();
-			}).bounds(x, TAB_Y, tabWidth, 20).build());
-			x += tabWidth + 2;
+			}));
+			x += width;
 		}
 	}
 
 	private void initGeneral() {
-		int cx = this.width / 2;
-		this.addRenderableWidget(CycleButton.onOffBuilder(pendingEnabled)
-				.create(cx - 100, TOP + 6, 200, 20, Component.literal("Mod enabled"),
-						(button, value) -> pendingEnabled = value));
+		int cx = this.width / 2, col = 150, x1 = cx - col - 2, x2 = cx + 2;
+		int y = TOP + 4;
+		AbstractWidget enabled = this.addRenderableWidget(CycleButton.onOffBuilder(pendingEnabled)
+				.create(x1, y, 2 * col + 4, 20, Component.literal("Mod enabled"), (button, value) -> pendingEnabled = value));
+		enabled.setTooltip(tip("Turns the whole mod on or off."));
+		y += ROW;
 
-		// how "Preview on stage" is filmed (saved right away, like the zoom)
-		int y = TOP + 6 + ROW * 4;
-		int col = 150, x1 = cx - col - 2, x2 = cx + 2;
-		generalPreviewLabelY = y - 13;
-		ModConfig config = ModConfig.get();
-		CycleButton<PreviewAngle> angle = this.addRenderableWidget(CycleButton.builder((PreviewAngle a) -> Component.literal(a.label), config.previewAngle)
-				.withValues(PreviewAngle.values())
-				.create(x1, y, col, 20, Component.literal("Angle"), (button, value) -> {
-					config.previewAngle = value;
-					this.rebuildWidgets(); // Circle speed only shows for Circle
-				}));
-		angle.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-				"Where the camera watches Preview on stage from: front, side, above, or circling around.")));
-		this.addRenderableWidget(new ValueSlider(x2, y, col, 20, "Distance", 2, 12, 1,
-				v -> v + " blocks", () -> config.previewDistance, v -> config.previewDistance = v, () -> {
+		// ---- General
+		y = homeSection("General", y);
+		AbstractWidget volume = this.addRenderableWidget(new ValueSlider(x1, y, col, 20, "Master volume", 0, 200, 10,
+				v -> v == 0 ? "Off" : v + "%", () -> pendingMasterVolume, v -> pendingMasterVolume = v, () -> {
 		}));
+		volume.setTooltip(tip("Volume of every sound the mod plays, on top of each tab's own volume."));
+		CycleButton<ShowIn> showIn = this.addRenderableWidget(CycleButton.builder((ShowIn v) -> Component.literal(v.label), pendingShowIn)
+				.withValues(ShowIn.values())
+				.create(x2, y, col, 20, Component.literal("Works in"), (button, value) -> pendingShowIn = value));
+		showIn.setTooltip(tip("Where the mod does anything: everywhere, only in singleplayer, or only on servers."));
 		y += ROW;
-		CycleButton<PreviewTime> time = this.addRenderableWidget(CycleButton.builder((PreviewTime t) -> Component.literal(t.label), config.previewTime)
-				.withValues(PreviewTime.values())
-				.create(x1, y, col, 20, Component.literal("Time"), (button, value) -> config.previewTime = value));
-		time.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-				"Time of day during previews, only on your screen. Only works while you're in the Overworld.")));
-		this.addRenderableWidget(CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)
-				.create(x2, y, col, 20, Component.literal("Crosshair"), (button, value) -> config.previewHideCrosshair = value));
+		List<Integer> limits = new ArrayList<>(List.of(0, 3, 5, 10, 20));
+		if (!limits.contains(pendingEffectLimit)) limits.add(pendingEffectLimit);
+		CycleButton<Integer> limit = this.addRenderableWidget(CycleButton.builder(
+						(Integer n) -> Component.literal(n == 0 ? "No limit" : n + " at once"), pendingEffectLimit)
+				.withValues(limits)
+				.create(x1, y, col, 20, Component.literal("Effect limit"), (button, value) -> pendingEffectLimit = value));
+		limit.setTooltip(tip("How many deaths can have an effect at the same time.\n"
+				+ "Extra ones get the normal Minecraft death. Helps in big fights.\nYour own death always plays."));
+		Button reset = this.addRenderableWidget(Button.builder(Component.literal("Reset everything").withStyle(ChatFormatting.RED),
+				b -> Screens.open(new ResetScreen(this, lastScreen))).bounds(x2, y, col, 20).build());
+		reset.setTooltip(tip("Puts every setting of the mod back to default. You have to type confirm first."));
 		y += ROW;
-		CycleButton<Boolean> quality = this.addRenderableWidget(CycleButton.booleanBuilder(Component.literal("High"), Component.literal("Low"), config.previewStageHighQuality)
-				.create(x1, y, col, 20, Component.literal("Stage quality"), (button, value) -> config.previewStageHighQuality = value));
-		quality.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-				"High: the grass floor looks smooth everywhere. Low: fewer floor tiles, for slower computers.")));
-		if (config.previewAngle == PreviewAngle.CIRCLE) {
-			this.addRenderableWidget(new ValueSlider(x2, y, col, 20, "Circle speed", 10, 120, 10,
-					v -> v + "°/s", () -> config.previewCircleSpeed, v -> config.previewCircleSpeed = v, () -> {
-			}));
-		}
+
+		// ---- Tutorial: Rogo's videos, and the hover boxes
+		y = homeSection("Tutorial", y);
+		Button showcase = this.addRenderableWidget(Button.builder(Component.literal(ModLinks.SHOWCASE.isEmpty() ? "Showcase (soon)" : "Watch the showcase"),
+				link(ModLinks.SHOWCASE)).bounds(x1, y, col, 20).build());
+		showcase.setTooltip(tip(ModLinks.SHOWCASE.isEmpty() ? "A quick video of everything the mod can do. Coming soon."
+				: "A quick video of everything the mod can do (opens YouTube)."));
+		showcase.active = !ModLinks.SHOWCASE.isEmpty();
+		tutorialButtonY = y;
+		Button tutorial = this.addRenderableWidget(Button.builder(Component.literal(ModLinks.TUTORIAL.isEmpty() ? "Tutorial (soon)" : "Watch the tutorial"),
+				link(ModLinks.TUTORIAL)).bounds(x2, y, col, 20).build());
+		tutorial.setTooltip(tip(ModLinks.TUTORIAL.isEmpty() ? "A full walkthrough of every setting. Coming soon."
+				: "A full walkthrough of every setting (opens YouTube)."));
+		tutorial.active = !ModLinks.TUTORIAL.isEmpty();
+		y += ROW;
+		hoverNoteX = x2 + 2;
+		hoverNoteY = y + 1;
+		this.addRenderableWidget(CycleButton.onOffBuilder(pendingHoverBoxes)
+				.create(x1, y, col, 20, Component.literal("Hover boxes"), (button, value) -> {
+					pendingHoverBoxes = value;
+					this.rebuildWidgets(); // shows / hides them right away
+				}));
+		y += ROW;
+
+		// ---- About: what the mod is, and where to look when you're stuck
+		y = homeSection("About", y);
+		homeInfoY = y;
+	}
+
+	private int homeInfoY = -1;
+	private int tutorialButtonY = -1;
+
+	/** The About text on Home, wrapped to the width. */
+	private List<net.minecraft.util.FormattedCharSequence> aboutLines(int width) {
+		List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
+		String[] parts = {
+				"Changes how deaths look: your kills, other players' deaths, mobs, and your own death. "
+						+ "Each tab has its own style, colours, sound and preview.",
+				"Everything is only on your screen. Visual only, safe for PvP.",
+				"Stuck, or not sure what something does? Watch the tutorial above."};
+		for (String part : parts) lines.addAll(this.font.split(Component.literal(part), width));
+		return lines;
+	}
+	private int hoverNoteX = -1, hoverNoteY = -1;
+
+	/** A section on the Home tab: a vanilla line, then its name. */
+	private int homeSection(String title, int y) {
+		panelLines.add(y + 1);
+		panelTitles.add(new Object[]{title, y + 8});
+		return y + 20;
+	}
+
+	private Button.OnPress link(String url) {
+		if (url.isEmpty()) return b -> {
+		};
+		return net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLink(this, java.net.URI.create(url));
 	}
 
 	private int generalPreviewLabelY = -1;
+
 
 	private void initTarget(Target target) {
 		ModConfig.TargetSettings s = pending.get(target);
 		PreviewPanel preview = previews.get(target);
 		// hold the mouse on the preview and drag left / right to turn the model
-		this.addRenderableWidget(new PreviewDragWidget(previewX1(), TOP, left() + totalWidth() - previewX1(), previewY2() - TOP,
+		this.addRenderableWidget(new PreviewDragWidget(previewX1(), TOP, left() + totalWidth() - previewX1(), previewY2() - TOP - 26,
 				dx -> preview.addTurn(dx * 1.5)));
 		Runnable changed = () -> preview.restart(false);
 		int x = left(), half = half(), x2 = left() + half + 4, y = TOP, w = panelWidth();
@@ -217,7 +346,8 @@ public class SettingsScreen extends Screen {
 			addPageButton("Camera", 1, x + 2 * (fifth + 2), y, fifth);
 			addPageButton("Screen", 2, x + 3 * (fifth + 2), y, fifth);
 			addPageButton("Text", 3, x + 4 * (fifth + 2), y, w - 4 * (fifth + 2));
-			y += ROW;
+			y += ROW + 6; // a line under the page buttons (drawn in draw())
+			panelTop = y;
 			if (ownDeathPage == 4) {
 				initOwnDeathPresets(y);
 				return;
@@ -236,18 +366,20 @@ public class SettingsScreen extends Screen {
 			}
 		}
 
-		// row 1: style
-		this.addRenderableWidget(CycleButton.builder((DeathStyle st) -> Component.literal(st.label), s.style)
+		y -= panelScroll;
+
+		// ---- Style
+		y = section("Style", y, false);
+		CycleButton<DeathStyle> styleButton = panel(CycleButton.builder((DeathStyle st) -> Component.literal(st.label), s.style)
 				.withValues(DeathStyle.values())
 				.create(x, y, w, 20, Component.literal("Style"), (button, value) -> {
 					s.style = value;
 					preview.restart(false);
 					this.rebuildWidgets(); // some settings only apply to some styles
 				}));
+		styleButton.setTooltip(tip(style.description()));
 		y += ROW;
-
-		// row 2: motion + duration
-		CycleButton<Boolean> motion = this.addRenderableWidget(CycleButton.builder(
+		CycleButton<Boolean> motion = panel(CycleButton.builder(
 						(Boolean inPlace) -> Component.literal(inPlace ? "Stop in place" : "Keep moving"), s.stopInPlace)
 				.withValues(true, false)
 				.displayOnlyValue()
@@ -255,69 +387,55 @@ public class SettingsScreen extends Screen {
 					s.stopInPlace = value;
 					changed.run();
 				}));
+		motion.setTooltip(tip(style.hidesBody ? "This style hides the body, so there's nothing to move."
+				: "Stop in place: the body stops where it died.\nKeep moving: it keeps the speed it had (knockback, falling)."));
 		motion.active = !style.hidesBody;
-		ValueSlider duration = this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Time",
+		ValueSlider duration = panel(new ValueSlider(x2, y, half, 20, "Time",
 				ModConfig.MIN_DURATION_TICKS, ModConfig.MAX_DURATION_TICKS, ModConfig.DURATION_STEP_TICKS,
 				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0),
 				() -> s.durationTicks, v -> s.durationTicks = v, changed));
+		duration.setTooltip(tip("How long the effect lasts."));
 		duration.active = !style.hidesBody;
 		y += ROW;
 
-		// rows 3 and 4: particles and volume
-		ValueSlider amount = this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Amount", 0, 300, 10,
+		// ---- Particles
+		y = section("Particles", y, true);
+		ValueSlider amount = panel(new ValueSlider(x, y, half, 20, "Amount", 0, 300, 10,
 				v -> v + "%", () -> s.particleAmount, v -> s.particleAmount = v, changed));
-		ValueSlider speed = this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Speed", 25, 300, 5,
+		amount.setTooltip(tip("How many particles. 0% = none."));
+		ValueSlider speed = panel(new ValueSlider(x2, y, half, 20, "Speed", 25, 300, 5,
 				v -> v + "%", () -> s.particleSpeed, v -> s.particleSpeed = v, changed));
+		speed.setTooltip(tip("How fast the particles fly out."));
 		y += ROW;
-		ValueSlider size = this.addRenderableWidget(new ValueSlider(x, y, half, 20, "Size", 25, 300, 5,
+		ValueSlider size = panel(new ValueSlider(x, y, half, 20, "Size", 25, 300, 5,
 				v -> v + "%", () -> s.effectSize, v -> s.effectSize = v, changed));
-		ValueSlider volume = this.addRenderableWidget(new ValueSlider(x2, y, half, 20, "Volume", 0, 200, 10,
-				v -> v == 0 ? "Off" : v + "%", () -> s.soundVolume, v -> s.soundVolume = v, () -> {
-		}));
+		size.setTooltip(tip("How big the effect is: bigger particles that spread further."));
 		amount.active = speed.active = style.hasParticles;
 		size.active = style.hasParticles || style == DeathStyle.LAUNCH;
-		volume.active = (style.hasSound && s.soundMode == SoundMode.DEFAULT) || s.soundMode == SoundMode.CUSTOM;
 		y += ROW;
 
-		// row 5: sound
-		boolean custom = s.soundMode == SoundMode.CUSTOM;
-		int modeWidth = custom ? 86 : half; // with Custom, the sound's name gets more room
-		this.addRenderableWidget(CycleButton.builder((SoundMode m) -> Component.literal(m.label), s.soundMode)
-				.withValues(SoundMode.values())
-				.create(x, y, modeWidth, 20, Component.literal("Sound"), (button, value) -> {
-					s.soundMode = value;
-					changed.run();
-					this.rebuildWidgets(); // shows or hides the "your sound" button
-				}));
-		if (custom) {
-			int nameX = x + modeWidth + 4, nameWidth = w - modeWidth - 4;
-			String full = SoundList.pretty(s.customSound);
-			String name = this.font.width(full) <= nameWidth - 10 ? full
-					: this.font.plainSubstrByWidth(full, nameWidth - 16) + "...";
-			Button soundButton = this.addRenderableWidget(Button.builder(Component.literal(name), button -> openSoundList())
-					.bounds(nameX, y, nameWidth, 20).build());
-			soundButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(full + "\n" + s.customSound)));
-			soundHintX = nameX + 2;
-			soundHintY = y + 22; // "↑ Click to change" under the button
-			y += 12;
-		}
-		y += ROW;
-		colourRowY = y;
-
-		// row 6: colour mode + colour code
-		CycleButton<ColorMode> mode = this.addRenderableWidget(CycleButton.builder((ColorMode m) -> Component.literal(m.label), s.colorMode)
+		// ---- Colour: mode | colour code | open / close the colour box
+		y = section("Colour", y, true);
+		CycleButton<ColorMode> mode = panel(CycleButton.builder((ColorMode m) -> Component.literal(m.label), s.colorMode)
 				.withValues(ColorMode.values())
 				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
 					s.colorMode = value;
 					changed.run();
 					this.rebuildWidgets();
 				}));
+		mode.setTooltip(tip(style.usesColor ? "Default: the style's own colours.\nCustom: pick your own.\nRainbow: every particle a random colour."
+				: "This style has no colours."));
 		mode.active = style.usesColor;
-
-		if (s.colorMode == ColorMode.CUSTOM && style.usesColor) {
-			hexBox = this.addRenderableWidget(new EditBox(this.font, x2, y, half, 20, Component.literal("Colour code")));
+		colourRowY = y;
+		boolean customColour = s.colorMode == ColorMode.CUSTOM && style.usesColor;
+		if (customColour) {
+			int codeWidth = 54;
+			swatchX = x2;
+			swatchY = y;
+			hexBox = panel(new EditBox(this.font, x2 + 24, y, codeWidth, 20, Component.literal("Colour code")));
 			hexBox.setMaxLength(7);
 			hexBox.setValue(hex(s.color));
+			hexBox.setTooltip(tip("Colour code, like #FF0000 for red."));
 			hexBox.setResponder(text -> {
 				if (updatingColor) return;
 				Integer parsed = parseHex(text);
@@ -328,11 +446,14 @@ public class SettingsScreen extends Screen {
 				updatingColor = false;
 				changed.run();
 			});
-			// row 7: the colour box
-			int pickerY = y + ROW;
-			int pickerHeight = Math.min(110, panelBottom() - pickerY);
-			if (pickerHeight >= 40) {
-				picker = this.addRenderableWidget(new ColorPickerWidget(x, pickerY, w, pickerHeight, s.color, rgb -> {
+			Button toggle = panel(Button.builder(Component.literal(colourPickerOpen ? "Close palette ▲" : "Palette ▼"), b -> {
+				colourPickerOpen = !colourPickerOpen;
+				this.rebuildWidgets();
+			}).bounds(x2 + 24 + codeWidth + 4, y, half - 24 - codeWidth - 4, 20).build());
+			toggle.setTooltip(tip(colourPickerOpen ? "Closes the colour palette." : "Opens a colour palette to pick the colour with the mouse."));
+			y += ROW;
+			if (colourPickerOpen) {
+				picker = panel(new ColorPickerWidget(x, y, w, 90, s.color, rgb -> {
 					s.color = rgb;
 					if (hexBox != null) {
 						updatingColor = true;
@@ -341,11 +462,48 @@ public class SettingsScreen extends Screen {
 					}
 					changed.run();
 				}));
+				y += 90 + 4;
+			}
+		} else {
+			y += ROW;
+			if (style.usesColor) {
+				colourNoteY = y - 2; // "Auto: the style's own colours" under the row
+				y += 10;
 			}
 		}
+
+		// ---- Sound
+		y = section("Sound", y, true);
+		boolean custom = s.soundMode == SoundMode.CUSTOM;
+		CycleButton<SoundMode> soundMode = panel(CycleButton.builder((SoundMode m) -> Component.literal(m.label), s.soundMode)
+				.withValues(SoundMode.values())
+				.create(x, y, half, 20, Component.literal("Sound"), (button, value) -> {
+					s.soundMode = value;
+					changed.run();
+					this.rebuildWidgets(); // shows or hides the "your sound" button
+				}));
+		soundMode.setTooltip(tip("Default: the style's own sound.\nVanilla: Minecraft's death sound.\nCustom: pick any sound.\nOff: silent."));
+		ValueSlider volume = panel(new ValueSlider(x2, y, half, 20, "Volume", 0, 200, 10,
+				v -> v == 0 ? "Off" : v + "%", () -> s.soundVolume, v -> s.soundVolume = v, () -> {
+		}));
+		y += ROW;
+		if (custom) {
+			// the sound you picked, under the row (full width, so long names fit)
+			String full = SoundList.pretty(s.customSound);
+			String name = this.font.width(full) <= w - 10 ? full : this.font.plainSubstrByWidth(full, w - 16) + "...";
+			Button soundButton = panel(Button.builder(Component.literal(name), button -> openSoundList())
+					.bounds(x, y, w, 20).build());
+			soundButton.setTooltip(tip("Click to pick another sound."));
+			soundHintX = x + 2;
+			soundHintY = y + 22; // "↑ Click to change" under the button
+			contentBottom = Math.max(contentBottom, soundHintY + 10 + panelScroll);
+		}
+		volume.setTooltip(tip("Volume of this tab's sound (Master volume on Home counts too)."));
+		volume.active = (style.hasSound && s.soundMode == SoundMode.DEFAULT) || s.soundMode == SoundMode.CUSTOM;
 	}
 
 	// ------------------------------------------------------------ my own death: camera & screen
+
 
 	private void addPageButton(String label, int page, int x, int y, int width) {
 		Component text = ownDeathPage == page
@@ -644,7 +802,7 @@ public class SettingsScreen extends Screen {
 			this.rebuildWidgets();
 		}).bounds(x, y, 56, 20).build());
 		EditBox searchBox = this.addRenderableWidget(new EditBox(this.font, x + 60, y, w - 60, 20, Component.literal("Search")));
-		searchBox.setHint(Component.literal("Search sounds...").withStyle(ChatFormatting.DARK_GRAY));
+		searchBox.setHint(Component.literal("Search sounds...").withStyle(EditBox.SEARCH_HINT_STYLE));
 		searchBox.setValue(search);
 		searchBox.setResponder(text -> {
 			search = text;
@@ -655,17 +813,26 @@ public class SettingsScreen extends Screen {
 
 		// row 2: categories
 		SoundCategory[] categories = SoundCategory.values();
-		int cw = (w - (categories.length - 1) * 2) / categories.length;
+		int textTotal = 0;
+		for (SoundCategory c : categories) textTotal += this.font.width(c.label) + 10;
+		int tx = x;
 		for (int i = 0; i < categories.length; i++) {
 			SoundCategory category = categories[i];
-			Component text = category == soundCategory ? Component.literal(category.label).withStyle(ChatFormatting.YELLOW) : Component.literal(category.label);
-			this.addRenderableWidget(Button.builder(text, button -> {
+			// each tab gets room for its name, and the leftover space is shared out
+			int tw = i == categories.length - 1 ? x + w - tx : (this.font.width(category.label) + 10) * w / textTotal;
+			int tabX = tx;
+			tx += tw;
+			this.addRenderableWidget(new TabWidget(tabX, y, tw, 22, Component.literal(category.label), category == soundCategory, () -> {
 				soundCategory = category;
 				scroll = 0;
 				this.rebuildWidgets();
-			}).bounds(x + i * (cw + 2), y, cw, 20).build());
+			}));
 		}
-		y += ROW + 2;
+		y += 22;
+		soundTabsLineY = y - 2; // vanilla line under the list tabs
+		soundAboutY = y + 4;    // one line about this list (two when the sound pack is off)
+		y += 18;
+		if (soundCategory == SoundCategory.OWN && !MySounds.packOn()) y += 12;
 
 		// My sounds: open the folder, and reload after adding / removing files
 		if (soundCategory == SoundCategory.OWN) {
@@ -674,10 +841,12 @@ public class SettingsScreen extends Screen {
 					.bounds(x, y, half, 20).build());
 			open.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Put your .ogg sound files in this folder, then press Reload.")));
-			Button reload = this.addRenderableWidget(Button.builder(Component.literal("Reload my sounds"), b -> {
+			reloadButtonX = x + half + 4 + half / 2;
+			reloadButtonY = y;
+			Button reload = this.addRenderableWidget(Button.builder(Component.literal("Reload custom sounds"), b -> {
 				MySounds.buildAndReload();
 				scroll = 0;
-				refreshSoundRows();
+				this.rebuildWidgets(); // the red warning goes away once the pack is on
 			}).bounds(x + half + 4, y, half, 20).build());
 			reload.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Loads the files from the folder (a few seconds of loading, like F3+T).")));
@@ -763,6 +932,11 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (!pickingSound && tab != null && mouseX < left() + panelWidth() + 4 && maxScroll() > 0) {
+			panelScroll = Math.max(0, Math.min(maxScroll(), panelScroll - (int) Math.signum(scrollY) * 16));
+			this.rebuildWidgets();
+			return true;
+		}
 		if (pickingSound && mouseX < left() + panelWidth()) {
 			scroll -= (int) Math.signum(scrollY) * 3;
 			refreshSoundRows();
@@ -786,10 +960,15 @@ public class SettingsScreen extends Screen {
 			// under the preview: the two preview buttons together, then reset and zoom
 			Target target = tab;
 			int px1 = previewX1(), px2 = left() + totalWidth(), y = previewY2() + 4;
-			int gap = 4, bw = (px2 - px1 - 3 * gap) / 4;
+			// smaller buttons, lined up on the right, so there's clear space between Cancel and them
+			int gap = 4, arrowGap = 16, bw = Math.min(110, (px2 - px1 - gap - arrowGap - 12) / 3);
+			int bx = (px1 + px2) / 2 - bw / 2 - gap - bw; // Preview on stage sits right in the middle under the preview
+			if (bx + 3 * bw + gap + arrowGap > px2) bx = px2 - (3 * bw + gap + arrowGap); // narrow screen: keep it inside
+			stageArrowX = bx + 2 * bw + gap + arrowGap / 2;
+			stageArrowY = y + 6;
 			boolean cameraPage = target == Target.MY_DEATH && ownDeathPage != 0; // camera, screen, text, presets: whole death
 			Button here = this.addRenderableWidget(Button.builder(Component.literal("Preview in box"),
-					button -> previews.get(target).restart(true)).bounds(px1, y, bw, 20).build());
+					button -> previews.get(target).restart(true)).bounds(bx, y, bw, 20).build());
 			here.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(cameraPage
 					? "The camera can only be previewed on the stage." : "Plays it in this box.")));
 			here.active = !cameraPage;
@@ -797,24 +976,47 @@ public class SettingsScreen extends Screen {
 				PreviewPanel.stopListSound();
 				if (cameraPage) WorldPreview.startAsYou(pending.get(Target.MY_DEATH), pendingOwnDeath, this);
 				else WorldPreview.start(pending.get(target), target == Target.MOBS, this);
-			}).bounds(px1 + bw + gap, y, bw, 20).build());
+			}).bounds(bx + bw + gap, y, bw, 20).build());
 			if (cameraPage) inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Plays your death on the stage, from your own eyes: the effect, the camera and the respawn animation.\n"
 							+ "Only you can see it. Esc stops it.")));
 			else inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Plays it for real on a stage high above you. Only you can see it.\n"
 							+ "Esc stops it. The settings come back by themselves.")));
-			this.addRenderableWidget(Button.builder(Component.literal("Reset tab"), button -> {
-				lastPreset = null;
-				if (target == Target.MY_DEATH && ownDeathPage != 0) pendingOwnDeath = new ModConfig.OwnDeathSettings();
-				else copyInto(ModConfig.defaultFor(target), pending.get(target));
-				pickingSound = false;
-				previews.get(target).restart(false);
+			Button stage = this.addRenderableWidget(Button.builder(Component.literal("Stage settings"),
+					button -> Screens.open(new StageSettingsScreen(this, pendingHoverBoxes))).bounds(bx + 2 * bw + gap + arrowGap, y, bw, 20).build());
+			stage.setTooltip(tip("How Preview on stage is filmed: angle, distance, time of day..."));
+			int rw = 110, rx = left() + (2 * half() + 4 - rw) / 2, ry = this.height - 52;
+			Button resetTab = this.addRenderableWidget(Button.builder(Component.literal(confirmingReset ? "Are you sure?" : "Reset tab"), button -> {
+				confirmingReset = true;
 				this.rebuildWidgets();
-			}).bounds(px1 + 2 * (bw + gap), y, bw, 20).build());
-			this.addRenderableWidget(new ValueSlider(px1 + 3 * (bw + gap), y, px2 - (px1 + 3 * (bw + gap)), 20, "Zoom", 40, 250, 10,
+			}).bounds(rx, ry, rw, 20).build());
+			resetTab.setTooltip(tip(target == Target.MY_DEATH && ownDeathPage != 0
+					? "Puts the camera, screen and text pages back to default." : "Puts this tab back to default."));
+			resetTab.active = !confirmingReset;
+			setVisible(resetTab, !pickingSound);
+			if (confirmingReset && !pickingSound) {
+				this.addRenderableWidget(Button.builder(Component.literal("Yes").withStyle(ChatFormatting.RED), button -> {
+					confirmingReset = false;
+					lastPreset = null;
+					if (target == Target.MY_DEATH && ownDeathPage != 0) pendingOwnDeath = new ModConfig.OwnDeathSettings();
+					else copyInto(ModConfig.defaultFor(target), pending.get(target));
+					previews.get(target).restart(false);
+					this.rebuildWidgets();
+				}).bounds(rx + rw + 4, ry, 36, 20).build());
+				this.addRenderableWidget(Button.builder(Component.literal("No"), button -> {
+					confirmingReset = false;
+					this.rebuildWidgets();
+				}).bounds(rx + rw + 44, ry, 36, 20).build());
+			}
+			resetTab.setTooltip(tip(target == Target.MY_DEATH && ownDeathPage != 0
+					? "Puts the camera, screen and text pages back to default." : "Puts this tab back to default."));
+			// zoom: small, in the bottom right corner of the preview box
+			int zw = 90;
+			ValueSlider zoom = this.addRenderableWidget(new ValueSlider(px2 - zw - 3, previewY2() - 23, zw, 20, "Zoom", 40, 250, 10,
 					v -> v + "%", () -> ModConfig.get().previewZoom, v -> ModConfig.get().previewZoom = v, () -> {
 			}));
+			zoom.setTooltip(tip("How close the box preview is."));
 		}
 
 		// Done and Cancel: bottom left under the settings (in the middle on the General tab)
@@ -824,6 +1026,10 @@ public class SettingsScreen extends Screen {
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> {
 			ModConfig config = ModConfig.get();
 			config.enabled = pendingEnabled;
+			config.masterVolume = pendingMasterVolume;
+			config.showIn = pendingShowIn;
+			config.effectLimit = pendingEffectLimit;
+			config.hoverBoxes = pendingHoverBoxes;
 			pending.forEach((target, settings) -> config.targets.put(target, settings.copy()));
 			config.ownDeath = pendingOwnDeath.copy();
 			ModConfig.save();
@@ -896,7 +1102,9 @@ public class SettingsScreen extends Screen {
 	*///?}
 
 	private void drawPreview(Gfx g) {
+		g.headerSeparator(0, TAB_Y + 20, this.width); // vanilla line under the tabs (they sit on it)
 		if (tab == null) return;
+		if (stageArrowX >= 0) g.centeredText(this.font, Component.literal("→"), stageArrowX, stageArrowY, GREY);
 		int px1 = previewX1(), py1 = TOP, px2 = left() + totalWidth(), py2 = previewY2();
 		previews.get(tab).render(g, px1, py1, px2, py2);
 		// vanilla-style line above the bottom buttons (the same texture Minecraft's own menus use)
@@ -915,23 +1123,42 @@ public class SettingsScreen extends Screen {
 	private void draw(Gfx g) {
 		g.centeredText(this.font, this.title, this.width / 2, 5, WHITE);
 
-		// yellow line under the open tab
-		int count = Target.values().length + 1;
-		int tabWidth = (totalWidth() - (count - 1) * 2) / count;
-		int index = tab == null ? 0 : tab.ordinal() + 1;
-		int tx = left() + index * (tabWidth + 2);
-		g.fill(tx + 4, TAB_Y + 21, tx + tabWidth - 4, TAB_Y + 23, 0xFFFFFF55);
 
 		if (tab == null) {
-			if (generalPreviewLabelY >= 0) {
-				g.centeredText(this.font, Component.literal("Preview on stage"), this.width / 2, generalPreviewLabelY, WHITE);
+			// Home: sections with a line and a name, over the two columns
+			int col = 150, x1 = this.width / 2 - col - 2;
+			for (int lineY : panelLines) g.footerSeparator(x1, lineY, 2 * col + 4);
+			for (Object[] t : panelTitles) g.text(this.font, Component.literal((String) t[0]), x1, (int) t[1], SECTION);
+			if (hoverNoteY >= 0) {
+				g.text(this.font, Component.literal("← Shows a small help box"), hoverNoteX, hoverNoteY, GREY);
+				g.text(this.font, Component.literal("when you hover a setting."), hoverNoteX + 12, hoverNoteY + 10, GREY);
 			}
-			int y = TOP + 36;
-			g.centeredText(this.font, Component.literal("Each tab has its own style, colours, sound and preview."), this.width / 2, y, GREY);
-			g.centeredText(this.font, Component.literal("My kills = players you hit or blew up just before they died."), this.width / 2, y + 12, GREY);
-			g.centeredText(this.font, Component.literal("Everything is only on your screen. Visual only, safe for PvP."), this.width / 2, y + 24, DARK_GREY);
+			if (homeInfoY >= 0) {
+				int ly = homeInfoY;
+				var lines = aboutLines(2 * col + 4);
+				for (var line : lines) {
+					g.text(this.font, line, x1, ly, GREY);
+					ly += 10;
+				}
+				// a line from "...watch the tutorial above." up to the Tutorial button, ending in an arrow
+				if (!lines.isEmpty() && tutorialButtonY >= 0) {
+					int endX = x1 + this.font.width(lines.get(lines.size() - 1)) + 3;
+					int lineY = ly - 6;
+					int sideX = x1 + 2 * col + 4 + 8;
+					int buttonY = tutorialButtonY + 10;
+					g.fill(endX, lineY, sideX + 1, lineY + 1, 0xFFFF5555);          // right, along the text
+					g.fill(sideX, buttonY, sideX + 1, lineY + 1, 0xFFFF5555);       // up, beside everything
+					g.fill(x1 + 2 * col + 6, buttonY, sideX + 1, buttonY + 1, 0xFFFF5555); // left, to the button
+					for (int i = 0; i < 3; i++) {                             // arrow tip pointing at the button
+						g.fill(x1 + 2 * col + 6 + i, buttonY - i, x1 + 2 * col + 7 + i, buttonY + 1 + i, 0xFFFF5555);
+					}
+				}
+			}
 			return;
 		}
+
+		// My own death: a line under the page buttons
+		if (tab == Target.MY_DEATH && !pickingSound) g.footerSeparator(left(), TOP + ROW + 1, panelWidth());
 
 		ModConfig.TargetSettings s = pending.get(tab);
 		if (ownDeathHelpY >= 0) {
@@ -940,23 +1167,88 @@ public class SettingsScreen extends Screen {
 		}
 		if (pickingSound) {
 			drawSoundListExtras(g);
-		} else if (s.style.usesColor && s.colorMode != ColorMode.CUSTOM) {
-			String note = s.colorMode == ColorMode.AUTO ? "Auto: the style's own colours" : "Rainbow: every particle a random colour";
-			g.text(this.font, Component.literal(note), left(), colourRowY + ROW + 6, DARK_GREY);
+			return;
 		}
-		if (!pickingSound && soundHintY >= 0) {
-			g.text(this.font, Component.literal("↑ Click to change"), soundHintX, soundHintY, GREY);
+		// sections: a line and a name, only where they're in view (the settings can scroll)
+		int bottom = panelBottom();
+		for (int lineY : panelLines) {
+			if (lineY >= panelTop && lineY + 2 <= bottom) g.footerSeparator(left(), lineY, panelWidth());
+		}
+		for (Object[] t : panelTitles) {
+			int ty = (int) t[1];
+			if (ty >= panelTop && ty + 9 <= bottom) g.text(this.font, Component.literal((String) t[0]), left(), ty, SECTION);
+		}
+		if (colourNoteY >= panelTop && colourNoteY + 9 <= bottom && s.style.usesColor && s.colorMode != ColorMode.CUSTOM) {
+			String note = s.colorMode == ColorMode.AUTO ? "Default: the style's own colours" : "Rainbow: every particle a random colour";
+			g.text(this.font, Component.literal(note), left(), colourNoteY, DARK_GREY);
+		}
+		if (soundHintY >= panelTop && soundHintY + 9 <= bottom) {
+			if (s.customSound.startsWith("rogos-death-animations:my.") && !MySounds.packOn()) {
+				// one of your own sounds, but its resource pack is turned off
+				g.text(this.font, Component.literal("Sound pack is off, this custom sound won't play."), soundHintX, soundHintY, 0xFFFF5555);
+			} else {
+				g.text(this.font, Component.literal("↑ Click to change").withStyle(ChatFormatting.UNDERLINE), soundHintX, soundHintY, GREY);
+			}
+		}
+		if (swatchY >= panelTop && swatchY + 20 <= bottom) {
+			g.fill(swatchX, swatchY, swatchX + 20, swatchY + 20, 0xFFA0A0A0);       // light frame, like a text box
+			g.fill(swatchX + 1, swatchY + 1, swatchX + 19, swatchY + 19, 0xFF000000);
+			g.fill(swatchX + 2, swatchY + 2, swatchX + 18, swatchY + 18, 0xFF000000 | (s.color & 0xFFFFFF));
+		}
+		// scroll bar on the right edge of the settings while they're longer than the screen
+		int max = maxScroll();
+		if (max > 0) {
+			int trackX = left() + panelWidth() + 2, trackTop = panelTop, trackH = bottom - panelTop;
+			int barH = Math.max(16, trackH * trackH / (trackH + max));
+			int barY = trackTop + (trackH - barH) * panelScroll / max;
+			g.fill(trackX, trackTop, trackX + 2, bottom, 0x40FFFFFF);
+			g.fill(trackX, barY, trackX + 2, barY + barH, 0xFFC0C0C0);
 		}
 	}
 
+	private int soundTabsLineY = -1, soundAboutY = -1;
+	/** the little arrow from Preview on stage to Stage settings */
+	private int stageArrowX = -1, stageArrowY = -1;
+	/** Reset tab was clicked: it asks "Are you sure?" with Yes / No */
+	private boolean confirmingReset = false;
+
+	private int reloadButtonX = -1, reloadButtonY = -1;
+
 	private void drawSoundListExtras(Gfx g) {
-		int listTop = TOP + 2 * ROW + 2;
+		// the line under the tabs, and what this list is
+		if (soundTabsLineY >= 0) g.headerSeparator(left(), soundTabsLineY, panelWidth());
+		String about = switch (soundCategory) {
+			case SUGGESTED -> "Minecraft sounds we picked that fit a death.";
+			case EXTRA -> "Sounds that aren't from Minecraft, made for this mod.";
+			case ALL -> "Every sound in Minecraft.";
+			case OWN -> "Your own custom sounds. They can be anything!";
+			case FAVORITES -> "Sounds you starred.";
+		};
+		boolean packWarning = soundCategory == SoundCategory.OWN && !MySounds.packOn();
+		if (packWarning && soundAboutY >= 0) {
+			// red warning, with a red line down to the Reload custom sounds button
+			int red = 0xFFFF5555;
+			g.text(this.font, Component.literal("Sound pack is off, custom sounds won't play."), left(), soundAboutY, red);
+			String second = "Press Reload custom sounds";
+			g.text(this.font, Component.literal(second), left(), soundAboutY + 12, red);
+			int lineY = soundAboutY + 16, startX = left() + this.font.width(second) + 3;
+			if (reloadButtonX > startX) {
+				g.fill(startX, lineY, reloadButtonX + 1, lineY + 1, red);                // right, along the text
+				g.fill(reloadButtonX, lineY, reloadButtonX + 1, reloadButtonY - 2, red); // down to the button
+				for (int i = 0; i < 3; i++) {                                            // arrow tip
+					g.fill(reloadButtonX - i, reloadButtonY - 3 - i, reloadButtonX + 1 + i, reloadButtonY - 2 - i, red);
+				}
+			}
+		} else if (soundAboutY >= 0) {
+			g.text(this.font, Component.literal(about), left(), soundAboutY, GREY);
+		}
+		int listTop = soundCategory == SoundCategory.OWN ? ownListTop : soundAboutY + 14; // where the list starts
 		int x2 = left() + panelWidth();
 		if (soundCategory == SoundCategory.OWN && shownSounds.isEmpty() && search.isBlank()) {
 			int y = ownListTop + 6;
-			String[] lines = {"No sounds of your own yet.",
+			String[] lines = {"No custom sounds yet.",
 					"1. Press Open folder and put .ogg files in it.",
-					"2. Press Reload my sounds.",
+					"2. Press Reload custom sounds.",
 					"Only .ogg works (Audacity can convert mp3/wav).",
 					"Sounds you add are only on your computer."};
 			for (int i = 0; i < lines.length; i++) {

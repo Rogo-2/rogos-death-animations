@@ -1,7 +1,7 @@
 package rogo.deathanimations.client;
 
 public enum ColorMode {
-	AUTO("Auto"),
+	AUTO("Default"),
 	CUSTOM("Custom"),
 	RAINBOW("Rainbow");
 

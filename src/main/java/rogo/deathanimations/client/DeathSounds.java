@@ -29,16 +29,28 @@ public final class DeathSounds {
 	 * (The server sends the death sound, sometimes before the client even knows the entity died,
 	 * so this matches the sound's name with the entity type instead.)
 	 */
+	/**
+	 * True if Minecraft's own death sound should NOT play: you only hear one sound, the one you picked.
+	 * Vanilla = Minecraft's sound. Default = the style's sound (Minecraft's if the style has none). Custom = yours. Off = none.
+	 */
+	public static boolean replacesVanillaSound(ModConfig.TargetSettings s) {
+		return switch (s.soundMode) {
+			case VANILLA -> false;
+			case DEFAULT -> s.style.hasSound;
+			case CUSTOM, OFF -> true;
+		};
+	}
+
 	public static boolean shouldMute(ClientLevel level, double x, double y, double z, SoundEvent sound) {
 		ModConfig config = ModConfig.get();
-		if (!config.enabled) return false;
+		if (!config.activeHere()) return false;
 		String path = sound.location().getPath();
 		if (!path.startsWith("entity.") || !path.endsWith(".death")) return false;
 		AABB box = new AABB(x - 1.5, y - 1.5, z - 1.5, x + 1.5, y + 2.5, z + 1.5);
 		for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, box)) {
 			String type = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
 			if (!path.equals("entity." + type + ".death")) continue;
-			if (config.settingsFor(DeathStyles.targetOf(entity)).soundMode == SoundMode.OFF) return true;
+			if (replacesVanillaSound(config.settingsFor(DeathStyles.targetOf(entity)))) return true;
 		}
 		return false;
 	}

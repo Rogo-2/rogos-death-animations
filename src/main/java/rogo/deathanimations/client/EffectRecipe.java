@@ -92,7 +92,7 @@ public final class EffectRecipe {
 		double amount = s.particleAmount / 100.0;
 		double speed = s.particleSpeed / 100.0;
 		double size = s.effectSize / 100.0;
-		double volume = s.soundVolume / 100.0;
+		double volume = s.soundVolume / 100.0 * ModConfig.get().masterVolume / 100.0; // tab volume x master volume
 		List<Burst> bursts = new ArrayList<>();
 		for (Burst b : effect.bursts()) {
 			int count = b.kind() == Kind.EXPLOSION ? (amount > 0 ? 1 : 0) : (int) Math.round(b.count() * amount);
