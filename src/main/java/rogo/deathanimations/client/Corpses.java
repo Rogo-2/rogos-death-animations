@@ -74,6 +74,9 @@ public final class Corpses {
 			if (started.add(living.getId())) DeathEffects.onDeathStart(living, settings);
 
 			if (settings.style.hidesBody) continue;
+			if (settings.style == DeathStyle.LAUNCH && living.deathTime < settings.durationTicks && !finished.contains(living.getId())) {
+				DeathEffects.trail(living, settings); // sparks follow the body up (if Trail is on)
+			}
 			if (living.deathTime < settings.durationTicks || finished.contains(living.getId())) continue;
 
 			finished.add(living.getId());

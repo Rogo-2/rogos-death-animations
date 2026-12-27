@@ -16,6 +16,7 @@ public class StageSettingsScreen extends Screen {
 	/** how they were when the screen opened, for Cancel */
 	private final PreviewTime time;
 	private final PreviewWeather weather;
+	private final boolean flatSound;
 	private final boolean crosshair, quality, chat;
 	private final int distance, circleSpeed;
 	private final PreviewAngle angle;
@@ -37,18 +38,20 @@ public class StageSettingsScreen extends Screen {
 		crosshair = c.previewHideCrosshair;
 		chat = c.previewHideChat;
 		quality = c.previewStageHighQuality;
+		flatSound = c.previewFlatSound;
 		distance = c.previewDistance;
 		circleSpeed = c.previewCircleSpeed;
 		angle = c.previewAngle;
 	}
 
-	private static void set(PreviewTime time, PreviewWeather weather, boolean crosshair, boolean quality, int distance, int circleSpeed, PreviewAngle angle, boolean chat) {
+	private static void set(PreviewTime time, PreviewWeather weather, boolean flatSound, boolean crosshair, boolean quality, int distance, int circleSpeed, PreviewAngle angle, boolean chat) {
 		ModConfig c = ModConfig.get();
 		c.previewHideChat = chat;
 		c.previewTime = time;
 		c.previewWeather = weather;
 		c.previewHideCrosshair = crosshair;
 		c.previewStageHighQuality = quality;
+		c.previewFlatSound = flatSound;
 		c.previewDistance = distance;
 		c.previewCircleSpeed = circleSpeed;
 		c.previewAngle = angle;
@@ -80,7 +83,7 @@ public class StageSettingsScreen extends Screen {
 			int cxb = x1 + bw + 4 + bw / 2;
 			this.addRenderableWidget(Button.builder(Component.literal("Yes").withStyle(net.minecraft.ChatFormatting.RED), b -> {
 				ModConfig d = new ModConfig();
-				set(d.previewTime, d.previewWeather, d.previewHideCrosshair, d.previewStageHighQuality, d.previewDistance, d.previewCircleSpeed, d.previewAngle, d.previewHideChat);
+				set(d.previewTime, d.previewWeather, d.previewFlatSound, d.previewHideCrosshair, d.previewStageHighQuality, d.previewDistance, d.previewCircleSpeed, d.previewAngle, d.previewHideChat);
 				confirmingReset = false;
 				this.rebuildWidgets();
 			}).bounds(cxb - 38, y + 24, 36, 20).build());
@@ -99,7 +102,7 @@ public class StageSettingsScreen extends Screen {
 	/** Cancel / Esc: back to how it was when this screen opened. */
 	@Override
 	public void onClose() {
-		set(time, weather, crosshair, quality, distance, circleSpeed, angle, chat);
+		set(time, weather, flatSound, crosshair, quality, distance, circleSpeed, angle, chat);
 		Screens.open(back);
 	}
 

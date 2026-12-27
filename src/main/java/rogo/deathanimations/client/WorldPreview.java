@@ -60,6 +60,11 @@ public final class WorldPreview {
 		return removing;
 	}
 
+	/** On the stage with Sound "Like the box": sounds have no position (same loudness anywhere). */
+	public static boolean flatSound() {
+		return isActive() && ModConfig.get().previewFlatSound;
+	}
+
 	public static boolean isActive() {
 		return dummy != null || returnTo != null;
 	}
@@ -201,6 +206,16 @@ public final class WorldPreview {
 		return asYou && returnTo != null && ticks >= KILL_AT && ticks < respawnAt;
 	}
 
+	/** When the pretend Cinematic death screen shows its buttons (your time, but not before the effect is done). */
+	public static int cinematicButtonTicks() {
+		return cameraSettings == null || settings == null ? 40 : OwnDeath.cinematicDelayTicks(cameraSettings, settings);
+	}
+
+	/** The death effect being previewed (null when no preview runs). */
+	public static ModConfig.TargetSettings previewEffectSettings() {
+		return settings;
+	}
+
 	public static ModConfig.OwnDeathSettings previewCameraSettings() {
 		return cameraSettings;
 	}
@@ -235,8 +250,10 @@ public final class WorldPreview {
 		previewAuto = cameraSettings.customScreen && (cameraSettings.autoRespawnMode == AutoRespawnMode.ON
 				|| (cameraSettings.autoRespawnMode == AutoRespawnMode.SERVER_DEFAULT && OwnDeath.serverWantsInstantRespawn()));
 		boolean buttons = !previewAuto;
-		int buttonTime = cameraSettings.customScreen ? cameraSettings.buttonDelayTicks : cameraSettings.vanillaButtonDelayTicks;
-		int deathTicks = buttons ? Math.max(40, buttonTime + PreviewDeathScreen.SHOW_TICKS) : Math.max(60, cameraSettings.buttonDelayTicks);
+		// Cinematic: never respawns (or shows buttons) before the death effect is done, like a real death
+		int cinematic = OwnDeath.cinematicDelayTicks(cameraSettings, deathEffect);
+		int buttonTime = cameraSettings.customScreen ? cinematic : cameraSettings.vanillaButtonDelayTicks;
+		int deathTicks = buttons ? Math.max(40, buttonTime + PreviewDeathScreen.SHOW_TICKS) : Math.max(60, cinematic);
 		respawnAt = KILL_AT + deathTicks;
 		// after the "respawn": time for the respawn animation (shorter when it's off or fast)
 		double animTicks = cameraSettings.respawnAnim == RespawnAnimation.OFF ? 0 : 28 * 100.0 / cameraSettings.respawnSpeed;
@@ -365,8 +382,9 @@ public final class WorldPreview {
 			dummy.setHealth(0F);   // starts dying: the mod's normal death code takes over from here
 			if (!DeathSounds.replacesVanillaSound(settings)) { // Minecraft's death sound, only when that's the sound you picked
 				boolean zombie = dummy instanceof Zombie;
-				float volume = settings.soundVolume / 100F * ModConfig.get().masterVolume / 100F; // tab volume x master
-				if (volume > 0F) mc.level.playLocalSound(dummy.getX(), dummy.getY(), dummy.getZ(),
+				float volume = settings.soundVolume / 100F * ModConfig.master() / 100F; // tab volume x master
+				if (volume > 0F && flatSound()) DeathSounds.playUi(zombie ? SoundEvents.ZOMBIE_DEATH : SoundEvents.PLAYER_DEATH, volume, 1F); // like the box
+				else if (volume > 0F) mc.level.playLocalSound(dummy.getX(), dummy.getY(), dummy.getZ(),
 						zombie ? SoundEvents.ZOMBIE_DEATH : SoundEvents.PLAYER_DEATH,
 						zombie ? SoundSource.HOSTILE : SoundSource.PLAYERS, volume, 1F, false);
 			}

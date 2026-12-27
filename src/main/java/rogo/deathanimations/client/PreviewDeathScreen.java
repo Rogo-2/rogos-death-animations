@@ -46,7 +46,7 @@ public final class PreviewDeathScreen {
 			return;
 		}
 		// the Cinematic screen: nothing in the way, then the buttons at the bottom
-		if (since < o.buttonDelayTicks) return;
+		if (since < WorldPreview.cinematicButtonTicks()) return; // never before the death effect is done
 		g.gradient(0, h - 90, w, h, 0x00000000, 0xB0000000);
 		g.centeredText(font, Component.literal(name + " died"), w / 2, h - 66, 0xFFFFFFFF);
 		g.centeredText(font, Component.literal("Score: " + score), w / 2, h - 52, 0xFFFFFF55);

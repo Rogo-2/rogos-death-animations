@@ -72,7 +72,7 @@ public class OwnDeathScreen extends Screen {
 		ticks++;
 		if (respawnInTicks > 0 && --respawnInTicks == 0) sendRespawn();
 		if (buttonsShown || respawning) return;
-		int delay = ModConfig.get().ownDeath.buttonDelayTicks;
+		int delay = OwnDeath.cinematicDelayTicks(ModConfig.get().ownDeath, ModConfig.get().settingsFor(Target.MY_DEATH));
 		if (autoRespawn()) {
 			// fade to black during the animation, respawn while it's black, fade back in after (seamless)
 			int fade = Math.min(ModConfig.get().ownDeath.fadeOutTicks, delay);

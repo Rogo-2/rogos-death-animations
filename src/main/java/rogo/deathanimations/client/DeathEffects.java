@@ -61,6 +61,18 @@ public final class DeathEffects {
 		play(level, middle, EffectRecipe.end(settings), settings); // (the poof itself is played by Corpses)
 	}
 
+	/** Launch: a few sparks at the flying body's feet, every tick (the trail). */
+	public static void trail(LivingEntity entity, ModConfig.TargetSettings settings) {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null) return;
+		EffectRecipe.Effect effect = EffectRecipe.trail(settings);
+		if (effect.bursts().isEmpty()) return;
+		Vec3 frozenAt = settings.stopInPlace ? FrozenPoses.positionOf(entity) : null;
+		Vec3 base = frozenAt != null ? frozenAt : entity.position();
+		float progress = Math.min(1F, entity.deathTime / (float) settings.durationTicks);
+		play(level, base.add(0, EffectRecipe.launchOffset(settings, progress), 0), effect, settings);
+	}
+
 	private static void play(ClientLevel level, Vec3 center, EffectRecipe.Effect effect, ModConfig.TargetSettings settings) {
 		for (EffectRecipe.Burst burst : effect.bursts()) {
 			for (int i = 0; i < burst.count(); i++) {
@@ -78,13 +90,13 @@ public final class DeathEffects {
 					p = Minecraft.getInstance().particleEngine.createParticle(particle, center.x, center.y, center.z, 0, 0, 0);
 					if (p == null) continue;
 					if (kind == EffectRecipe.Kind.SHARD) { // thrown out and a bit up, then they fall with gravity and land
-						p.setParticleSpeed(v[0] * DUST_SPEED * 1.4 * k, (v[1] * DUST_SPEED * 1.4 + 0.15) * k, v[2] * DUST_SPEED * 1.4 * k);
+						p.setParticleSpeed(v[0] * DUST_SPEED * 1.4, v[1] * DUST_SPEED * 1.4 + 0.15, v[2] * DUST_SPEED * 1.4);
 						((rogo.deathanimations.mixin.ParticleAccessor) p).rda$setGravity(0.9F);
 					} else {
-						p.setParticleSpeed(v[0] * DUST_SPEED * k, v[1] * DUST_SPEED * k, v[2] * DUST_SPEED * k);
+						p.setParticleSpeed(v[0] * DUST_SPEED, v[1] * DUST_SPEED, v[2] * DUST_SPEED);
 					}
 				} else {
-					p = Minecraft.getInstance().particleEngine.createParticle(particle, center.x, center.y, center.z, v[0] * k, v[1] * k, v[2] * k);
+					p = Minecraft.getInstance().particleEngine.createParticle(particle, center.x, center.y, center.z, v[0], v[1], v[2]);
 					if (p == null) continue;
 					if (burst.size() != 1F) p.scale(burst.size()); // Size (dust gets its size from its colour options instead)
 					if (kind == EffectRecipe.Kind.TOTEM && settings.colorMode != ColorMode.AUTO
@@ -97,6 +109,10 @@ public final class DeathEffects {
 			}
 		}
 		for (EffectRecipe.Sound sound : effect.sounds()) {
+			if (WorldPreview.flatSound()) { // on the stage (Sound: Like the box): no fading with distance
+				DeathSounds.playUi(sound.event(), sound.volume(), sound.pitch());
+				continue;
+			}
 			float[] loud = EffectRecipe.loudness(sound.volume()); // over 100%: the same sound a few times at once
 			for (int i = 0; i < (int) loud[1]; i++) {
 				level.playLocalSound(center.x, center.y, center.z, sound.event(), SoundSource.PLAYERS,
@@ -118,7 +134,10 @@ public final class DeathEffects {
 
 	private static void playFaster(Particle p, double k) {
 		var a = (rogo.deathanimations.mixin.ParticleAccessor) p;
-		a.rda$setFriction((float) Math.pow(a.rda$getFriction(), k));
+		float f = a.rda$getFriction();
+		double c = EffectRecipe.speedFactor(f, k);
+		p.setParticleSpeed(a.rda$getXd() * c, a.rda$getYd() * c, a.rda$getZd() * c);
+		a.rda$setFriction((float) Math.pow(f, k));
 		a.rda$setGravity((float) (a.rda$getGravity() * k * k));
 		p.setLifetime(Math.max(2, (int) Math.round(p.getLifetime() / k)));
 	}

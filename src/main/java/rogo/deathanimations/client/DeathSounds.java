@@ -26,10 +26,15 @@ public final class DeathSounds {
 		return BOLT_VOLUME.getOrDefault(id, 1F);
 	}
 
+	/** true for lightning that the mod made (the Lightning style), not real lightning. */
+	public static boolean isOurBolt(int id) {
+		return BOLT_VOLUME.containsKey(id);
+	}
+
 	/** Thunder for the Lightning style: its own sound, so it follows Style's sound and the Volume (x Master). */
 	public static float thunderVolume(ModConfig.TargetSettings s) {
 		if (s.soundMode != SoundMode.DEFAULT) return 0F;
-		return s.soundVolume / 100F * ModConfig.get().masterVolume / 100F;
+		return s.soundVolume / 100F * ModConfig.master() / 100F;
 	}
 
 	/**
@@ -61,7 +66,7 @@ public final class DeathSounds {
 	public static float vanillaVolume(ClientLevel level, double x, double y, double z, SoundEvent sound) {
 		ModConfig.TargetSettings s = settingsForDeathSound(level, x, y, z, sound);
 		if (s == null || replacesVanillaSound(s)) return -1F;
-		return s.soundVolume / 100F * ModConfig.get().masterVolume / 100F;
+		return s.soundVolume / 100F * ModConfig.master() / 100F;
 	}
 
 	/**
@@ -81,5 +86,19 @@ public final class DeathSounds {
 			if (path.equals("entity." + type + ".death")) return config.settingsFor(DeathStyles.targetOf(entity));
 		}
 		return null;
+	}
+
+	/** How loud our lightning's thunder is at 100% (the same in the box, on the stage and in game). */
+	public static final float THUNDER_LOUDNESS = 0.6F;
+
+	/**
+	 * Plays a sound with no position (same loudness wherever the camera is). Used on the stage so it
+	 * sounds like the box preview. Over 100%: the same sound a few times at once.
+	 */
+	public static void playUi(SoundEvent sound, float volume, float pitch) {
+		float[] loud = EffectRecipe.loudness(volume);
+		for (int i = 0; i < (int) loud[1]; i++) {
+			net.minecraft.client.Minecraft.getInstance().getSoundManager().play(PreviewPanel.uiSound(sound, loud[0], pitch));
+		}
 	}
 }

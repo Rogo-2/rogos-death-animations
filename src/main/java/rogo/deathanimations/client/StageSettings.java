@@ -80,6 +80,12 @@ public final class StageSettings {
 				.create(x1, y, col, 20, Component.literal("Quality"), (button, value) -> config.previewStageHighQuality = value);
 		quality.setTooltip(tip("High: the grass floor looks smooth everywhere.\nLow: fewer floor tiles, for slower computers."));
 		add.accept(quality);
+		CycleButton<Boolean> sound = CycleButton.booleanBuilder(Component.literal("Off"), Component.literal("On"), config.previewFlatSound)
+				.create(x2, y, col, 20, Component.literal("Sound by distance"), (button, value) -> config.previewFlatSound = value);
+		sound.setTooltip(tip("Off: sounds on the stage are just as loud as in Preview in box, wherever the camera is.\n"
+				+ "On: sounds get quieter the further the camera is from the body, like a real kill in game. "
+				+ "With a far camera, the stage then sounds quieter than the box."));
+		add.accept(sound);
 		return y + ROW;
 	}
 }

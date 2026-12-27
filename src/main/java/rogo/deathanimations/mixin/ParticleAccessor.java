@@ -18,4 +18,13 @@ public interface ParticleAccessor {
 
 	@Accessor("friction")
 	float rda$getFriction();
+
+	@Accessor("xd")
+	double rda$getXd();
+
+	@Accessor("yd")
+	double rda$getYd();
+
+	@Accessor("zd")
+	double rda$getZd();
 }

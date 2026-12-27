@@ -35,7 +35,6 @@ public final class EffectRecipe {
 	}
 
 	/** How high Launch shoots the body at 100% size, in blocks. */
-	public static final double LAUNCH_HEIGHT = 8.0;
 
 	private EffectRecipe() {
 	}
@@ -80,6 +79,12 @@ public final class EffectRecipe {
 		return scaled(new Effect(bursts, sounds), s);
 	}
 
+	/** Launch's trail, every tick while the body flies up (Trail on). Follows Amount, Size and Colour. */
+	public static Effect trail(ModConfig.TargetSettings s) {
+		if (s.style != DeathStyle.LAUNCH || !s.launchTrail) return Effect.EMPTY;
+		return scaled(new Effect(List.of(new Burst(Kind.DUST, 2, 0.04, 1.2F), new Burst(Kind.FIREWORK, 1, 0.03, 1F)), List.of()), s);
+	}
+
 	/** Played when the duration ends. */
 	public static Effect end(ModConfig.TargetSettings s) {
 		if (s.style == DeathStyle.LAUNCH) {
@@ -93,12 +98,23 @@ public final class EffectRecipe {
 			// the vanilla poof cloud, not affected by the sliders; Freeze also cracks like ice when it breaks
 			List<Sound> sounds = new ArrayList<>();
 			if (s.style == DeathStyle.FREEZE && s.soundMode == SoundMode.DEFAULT) {
-				double volume = s.soundVolume / 100.0 * ModConfig.get().masterVolume / 100.0;
+				double volume = s.soundVolume / 100.0 * ModConfig.master() / 100.0;
 				sounds.add(new Sound(SoundList.event("minecraft:block.glass.break"), (float) (0.7 * volume), 1.5F));
 			}
 			return new Effect(List.of(new Burst(Kind.POOF, 20, 0.08, 1F)), sounds);
 		}
 		return Effect.EMPTY;
+	}
+
+	/**
+	 * How much to multiply a particle's start speed by so it flies the same distance k times faster.
+	 * Minecraft slows particles down in steps (speed x friction each tick), so plain "k times the speed"
+	 * flew further when slow and shorter when fast; this keeps the distance the same.
+	 */
+	public static double speedFactor(double friction, double k) {
+		if (friction <= 0.001 || friction >= 0.9999) return k;
+		double fk = Math.pow(friction, k);
+		return friction * (1 - fk) / ((1 - friction) * fk);
 	}
 
 	/** Extra ticks a preview waits when Speed is low, so slow particles can finish (land) before it ends. */
@@ -122,9 +138,9 @@ public final class EffectRecipe {
 		return new float[]{volume / copies, copies};
 	}
 
-	/** How far Launch has lifted the body (speeds up over time). */
+	/** How far Launch has lifted the body (speeds up over time). Height is its own setting (not Size). */
 	public static double launchOffset(ModConfig.TargetSettings s, float progress) {
-		return LAUNCH_HEIGHT * (s.effectSize / 100.0) * progress * progress;
+		return s.launchHeight * progress * progress;
 	}
 
 	/** Applies the amount, speed, size and volume sliders. */
@@ -132,7 +148,7 @@ public final class EffectRecipe {
 		double amount = s.particleAmount / 100.0;
 		double speed = s.particleSpeed / 100.0;
 		double size = s.effectSize / 100.0;
-		double volume = s.soundVolume / 100.0 * ModConfig.get().masterVolume / 100.0; // tab volume x master volume
+		double volume = s.soundVolume / 100.0 * ModConfig.master() / 100.0; // tab volume x master volume
 		List<Burst> bursts = new ArrayList<>();
 		for (Burst b : effect.bursts()) {
 			int count = b.kind() == Kind.EXPLOSION ? (amount > 0 ? 1 : 0) : (int) Math.round(b.count() * amount);

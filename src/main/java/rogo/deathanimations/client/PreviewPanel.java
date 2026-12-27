@@ -105,6 +105,10 @@ public final class PreviewPanel {
 			lastTick++;
 			if (lastTick == IDLE_TICKS) onStart();
 			if (lastTick == deathEndTick() && !settings.style.hidesBody) onEnd();
+			if (settings.style == DeathStyle.LAUNCH && lastTick > IDLE_TICKS && lastTick < deathEndTick()) { // the trail
+				float progress = (lastTick - IDLE_TICKS) / (float) settings.durationTicks;
+				spawn(EffectRecipe.trail(settings), EffectRecipe.launchOffset(settings, progress));
+			}
 			for (Iterator<Particle> it = particles.iterator(); it.hasNext(); ) {
 				Particle p = it.next();
 				if (++p.age >= p.life) {
@@ -132,7 +136,7 @@ public final class PreviewPanel {
 		spawn(effect, bodyHeight() / 2);
 		sounds(effect);
 		if (soundsThisLoop && !DeathSounds.replacesVanillaSound(settings)) { // Vanilla (or a style without its own sound): Minecraft's death sound
-			float volume = settings.soundVolume / 100F * ModConfig.get().masterVolume / 100F;
+			float volume = settings.soundVolume / 100F * ModConfig.master() / 100F;
 			if (volume > 0F) playBox(zombie ? SoundEvents.ZOMBIE_DEATH : SoundEvents.PLAYER_DEATH, volume, 1F);
 		}
 		if (settings.style == DeathStyle.LIGHTNING) {
@@ -140,7 +144,7 @@ public final class PreviewPanel {
 			boltSeed = random.nextLong(); // a new bolt shape every time
 			float thunder = DeathSounds.thunderVolume(settings); // follows Style's sound and the Volume
 			if (soundsThisLoop && thunder > 0F) {
-				playBox(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.35F * thunder, 0.9F);
+				playBox(SoundEvents.LIGHTNING_BOLT_THUNDER, DeathSounds.THUNDER_LOUDNESS * thunder, 0.9F);
 				playBox(SoundEvents.LIGHTNING_BOLT_IMPACT, 0.5F * thunder, 1.0F);
 			}
 		}
@@ -174,8 +178,9 @@ public final class PreviewPanel {
 				}
 				p.life = lifeFor(burst.kind());
 				p.time = burst.time(); // Speed plays the same burst faster, like in the world
-				p.vx *= p.time;
-				p.vy *= p.time;
+				double c = EffectRecipe.speedFactor(physics(burst.kind())[0], p.time); // same distance, faster
+				p.vx *= c;
+				p.vy *= c;
 				p.life = Math.max(2, (int) Math.round(p.life / p.time));
 				p.size = baseSize(burst.kind()) * burst.size();
 				p.color = colorFor(burst.kind());
@@ -229,7 +234,7 @@ public final class PreviewPanel {
 		lastListSound = null;
 	}
 
-	private static SimpleSoundInstance uiSound(SoundEvent sound, float volume, float pitch) {
+	static SimpleSoundInstance uiSound(SoundEvent sound, float volume, float pitch) {
 		//? if >=26.1 {
 		return SimpleSoundInstance.forUI(Holder.direct(sound), pitch, volume);
 		//?} else {

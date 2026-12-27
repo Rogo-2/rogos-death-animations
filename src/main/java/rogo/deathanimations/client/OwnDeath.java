@@ -10,6 +10,15 @@ import java.util.List;
 
 /** Swaps Minecraft's death screen for ours (when turned on) and starts the death camera. */
 public final class OwnDeath {
+	/**
+	 * When the Cinematic death screen respawns you (auto) or shows its buttons: your time, but never before
+	 * your death effect is done. Respawning removes your body, which used to cut long effects (like Launch) short.
+	 */
+	public static int cinematicDelayTicks(ModConfig.OwnDeathSettings own, ModConfig.TargetSettings effect) {
+		int effectTicks = effect.style.hidesBody ? 20 : effect.durationTicks + 5; // + a moment for the end burst
+		return Math.max(own.buttonDelayTicks, effectTicks);
+	}
+
 	private static OwnDeathScreen current;
 	/** Entities the server told us to forget while you were dead: we keep them, frozen, until you respawn. */
 	private static final List<Entity> frozen = new ArrayList<>();

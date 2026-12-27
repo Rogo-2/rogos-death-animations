@@ -86,6 +86,7 @@ public class SettingsScreen extends Screen {
 		ModConfig config = ModConfig.get();
 		this.pendingEnabled = config.enabled;
 		this.pendingMasterVolume = config.masterVolume;
+		ModConfig.previewMasterVolume = config.masterVolume;
 		this.pendingShowIn = config.showIn;
 		this.pendingEffectLimit = config.effectLimit;
 		this.pendingHoverBoxes = config.hoverBoxes;
@@ -357,7 +358,7 @@ public class SettingsScreen extends Screen {
 		// ---- General
 		y = homeSection("General", y);
 		AbstractWidget volume = this.addRenderableWidget(new ValueSlider(x1, y, col, 20, "Master volume", 0, 200, 10,
-				v -> v == 0 ? "Off" : v + "%", () -> pendingMasterVolume, v -> pendingMasterVolume = v, () -> {
+				v -> v == 0 ? "Off" : v + "%", () -> pendingMasterVolume, v -> ModConfig.previewMasterVolume = pendingMasterVolume = v, () -> {
 		}));
 		volume.setTooltip(tip("Volume of every sound the mod plays, on top of each tab's own volume.\nOnly for this mod: Minecraft's own volume settings still count too."));
 		CycleButton<ShowIn> showIn = this.addRenderableWidget(CycleButton.builder((ShowIn v) -> Component.literal(v.label), pendingShowIn)
@@ -568,9 +569,22 @@ public class SettingsScreen extends Screen {
 		y += ROW;
 		ValueSlider size = panel(new ValueSlider(x, y, half, 20, "Size", 25, 300, 5,
 				v -> v + "%", () -> s.effectSize, v -> s.effectSize = v, changed));
-		size.setTooltip(tip("How big the effect is: bigger particles that spread further."));
-		amount.active = speed.active = style.hasParticles;
-		size.active = style.hasParticles || style == DeathStyle.LAUNCH;
+		size.setTooltip(tip("How big the particles are. Bigger ones also spread a bit further."));
+		ValueSlider height = panel(new ValueSlider(x2, y, half, 20, "Height", 2, 20, 1,
+				v -> v + " blocks", () -> s.launchHeight, v -> s.launchHeight = v, changed));
+		height.setTooltip(tip(style == DeathStyle.LAUNCH ? "How high the body flies before the firework."
+				: "Only for Launch: how high the body flies."));
+		height.active = style == DeathStyle.LAUNCH;
+		amount.active = speed.active = size.active = style.hasParticles;
+		y += ROW;
+		CycleButton<Boolean> trail = panel(CycleButton.onOffBuilder(s.launchTrail)
+				.create(x, y, half, 20, Component.literal("Trail"), (button, value) -> {
+					s.launchTrail = value;
+					changed.run();
+				}));
+		trail.setTooltip(tip(style == DeathStyle.LAUNCH ? "Sparks in your colour follow the body up."
+				: "Only for Launch: sparks follow the body up."));
+		trail.active = style == DeathStyle.LAUNCH;
 		y += ROW;
 		var particleSetting = Minecraft.getInstance().options.particles().get();
 		particlesNoteY = y - 2;
@@ -943,7 +957,12 @@ public class SettingsScreen extends Screen {
 	private void drawOwnDeathHelp(Gfx g) {
 		ModConfig.OwnDeathSettings o = pendingOwnDeath;
 		String[] lines = switch (ownDeathPage) {
-			case 1 -> new String[]{"While you're dead, everything around you freezes in place."};
+			case 1 -> pending.get(Target.MY_DEATH).style == DeathStyle.LAUNCH
+					&& (o.camera == CameraMode.PULL_BACK || o.camera == CameraMode.FLY_UP || o.camera == CameraMode.CIRCLE)
+					? new String[]{"!Your death effect is Launch, so this camera rises with your body to keep it in view"
+							+ (o.camera == CameraMode.FLY_UP ? " (it goes up and back, not straight up)." : "."),
+					"While you're dead, everything around you freezes in place."}
+					: new String[]{"While you're dead, everything around you freezes in place."};
 			case 2 -> new String[]{o.customScreen ? "Killer info shows who killed you, or what (Gravity, Lava...). In the preview it shows you."
 					: "!Death text and killer info need the Cinematic death screen."};
 			case 3 -> new String[]{switch (o.autoRespawnMode) {
@@ -1158,6 +1177,7 @@ public class SettingsScreen extends Screen {
 			here.active = !cameraPage;
 			Button inWorld = this.addRenderableWidget(Button.builder(Component.literal("Preview on stage"), button -> {
 				PreviewPanel.stopListSound();
+				previews.values().forEach(p -> p.restart(false)); // the box stops (and its sounds) when the stage starts
 				WorldPreview.ownEffectNote = target == Target.MY_DEATH && !cameraPage; // shows "only the effect" on the stage
 				if (cameraPage) WorldPreview.startAsYou(pending.get(Target.MY_DEATH), pendingOwnDeath, this);
 				else WorldPreview.start(pending.get(target), target == Target.MOBS, this);
@@ -1292,6 +1312,7 @@ public class SettingsScreen extends Screen {
 
 	/** Closes the settings; changes that weren't saved with Done are dropped (Cancel, Don't save). */
 	void closeWithoutAsking() {
+		ModConfig.previewMasterVolume = null; // back to the saved Master volume
 		PreviewPanel.stopListSound();
 		ModConfig.save(); // keeps the zoom (other changes only count after Done)
 		Screens.open(this.lastScreen);

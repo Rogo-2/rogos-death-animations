@@ -243,15 +243,24 @@ public final class DeathCamera {
 		double seconds = secondsAtSpeed(startNanos);
 		double e = ease(Math.min(1.0, seconds / MOVE_SECONDS));
 		double distance = s.cameraDistance;
+		// Launch: the body flies up, so the camera rises with it and keeps looking at it
+		double lift = launchLift();
+		Vec3 bodyTarget = body.add(0, lift, 0);
 
 		switch (s.camera) {
 			case PULL_BACK -> {
 				// backwards and a bit up, looking at your body
-				Vec3 back = forward(yaw0).scale(-distance * e).add(0, distance * 0.35 * e, 0);
+				Vec3 back = forward(yaw0).scale(-distance * e).add(0, distance * 0.35 * e + lift * 0.7, 0);
 				Vec3 pos = clip(eye, eye.add(back));
-				return lookAt(pos, body, true);
+				return lookAt(pos, bodyTarget, true);
 			}
 			case FLY_UP -> {
+				if (lift > 0 || launching()) {
+					// with Launch, straight up would put the camera right in the body's way:
+					// go up and back instead, and watch the body fly
+					Vec3 up = forward(yaw0).scale(-distance * 0.8 * e).add(0, distance * 0.9 * e + lift * 0.8, 0);
+					return lookAt(clip(eye, eye.add(up)), bodyTarget, true);
+				}
 				// straight up while tipping forward until you look down at your body
 				Vec3 pos = clip(eye, eye.add(0, distance * 1.6 * e, 0));
 				float pitch = (float) (pitch0 + (90.0 - pitch0) * e);
@@ -260,8 +269,8 @@ public final class DeathCamera {
 			case CIRCLE -> {
 				// slowly goes round your body
 				float angle = yaw0 + (float) (seconds * 40.0);
-				Vec3 pos = circlePos(body, angle, distance * e, distance * e);
-				return lookAt(pos, body, true);
+				Vec3 pos = circlePos(body, angle, distance * e, distance * e).add(0, lift * 0.7, 0);
+				return lookAt(pos, bodyTarget, true);
 			}
 			case LOOK_AT_KILLER -> {
 				// stays in your eyes and smoothly turns towards whoever killed you
@@ -281,6 +290,24 @@ public final class DeathCamera {
 				return null;
 			}
 		}
+	}
+
+	/** The death effect of this death (the previewed one on the stage). */
+	private static ModConfig.TargetSettings effectSettings() {
+		ModConfig.TargetSettings previewed = preview ? WorldPreview.previewEffectSettings() : null;
+		return previewed != null ? previewed : ModConfig.get().settingsFor(Target.MY_DEATH);
+	}
+
+	private static boolean launching() {
+		return effectSettings().style == DeathStyle.LAUNCH;
+	}
+
+	/** How high Launch has lifted your body by now (0 for other styles). Real time since the death, like the body. */
+	private static double launchLift() {
+		ModConfig.TargetSettings effect = effectSettings();
+		if (effect.style != DeathStyle.LAUNCH) return 0;
+		double ticks = (System.nanoTime() - startNanos) / 50_000_000.0;
+		return EffectRecipe.launchOffset(effect, (float) Math.min(1.0, ticks / effect.durationTicks));
 	}
 
 	/** The death camera played backwards: from where it ended into your eyes at your spawn point. */

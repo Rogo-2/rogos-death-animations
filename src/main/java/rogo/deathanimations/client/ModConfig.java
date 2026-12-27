@@ -26,6 +26,14 @@ public final class ModConfig {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("rogos-death-animations.json");
 	private static ModConfig instance;
 
+	/** While the settings are open: the Master volume there (even before Done), so previews follow it. */
+	public static Integer previewMasterVolume = null;
+
+	/** Master volume in percent (the settings screen's value while it's open). */
+	public static int master() {
+		return previewMasterVolume != null ? previewMasterVolume : get().masterVolume;
+	}
+
 	public static final int MIN_DURATION_TICKS = 5;   // 0.25 s
 	public static final int MAX_DURATION_TICKS = 100; // 5 s
 	public static final int DURATION_STEP_TICKS = 5;  // 0.25 s
@@ -140,8 +148,12 @@ public final class ModConfig {
 		public int particleAmount = 100;
 		/** percent: 25 to 300 */
 		public int particleSpeed = 100;
-		/** percent: 25 to 300. Particle size, how far they spread, how high Launch goes */
+		/** percent: 25 to 300. Particle size and how far they spread */
 		public int effectSize = 100;
+		/** Launch: how high the body flies, in blocks (2 to 20) */
+		public int launchHeight = 8;
+		/** Launch: a spark trail in your colour follows the body up */
+		public boolean launchTrail = true;
 		/** percent: 0 to 200 */
 		public int soundVolume = 100;
 		/** DEFAULT = the style's own sounds, CUSTOM = customSound instead */
@@ -164,6 +176,8 @@ public final class ModConfig {
 			c.particleAmount = particleAmount;
 			c.particleSpeed = particleSpeed;
 			c.effectSize = effectSize;
+			c.launchHeight = launchHeight;
+			c.launchTrail = launchTrail;
 			c.soundVolume = soundVolume;
 			c.soundMode = soundMode;
 			c.customSound = customSound;
@@ -179,6 +193,8 @@ public final class ModConfig {
 			particleAmount = clamp(particleAmount, 0, 300);
 			particleSpeed = clamp(particleSpeed, 25, 300);
 			effectSize = clamp(effectSize, 25, 300);
+			if (launchHeight == 0) launchHeight = 8; // older config files
+			launchHeight = clamp(launchHeight, 2, 20);
 			soundVolume = clamp(soundVolume, 0, 200);
 		}
 	}
@@ -204,6 +220,8 @@ public final class ModConfig {
 	public PreviewWeather previewWeather = PreviewWeather.WORLD;
 	/** High: smooth floor (about 3,400 tiles). Low: about 900 tiles, for slower computers. */
 	public boolean previewStageHighQuality = true;
+	/** true: stage sounds play like the box (same loudness anywhere); false: like in game (quieter further away) */
+	public boolean previewFlatSound = true;
 	public OwnDeathSettings ownDeath = new OwnDeathSettings();
 	/** sound ids you starred in the sound list */
 	public List<String> favoriteSounds = new ArrayList<>();
