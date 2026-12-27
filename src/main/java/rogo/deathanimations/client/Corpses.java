@@ -55,6 +55,12 @@ public final class Corpses {
 		return true;
 	}
 
+	/** A dying body drawn away from where it really is (frozen in place, or launched into the sky). */
+	public static boolean drawnElsewhere(Entity entity) {
+		if (!(entity instanceof LivingEntity living) || !DeathStyles.isDying(living) || isFinished(living)) return false;
+		return FrozenPoses.positionOf(living) != null || DeathStyles.styleFor(living) == DeathStyle.LAUNCH;
+	}
+
 	/** Every tick: end bodies whose time is up. */
 	public static void tick() {
 		Minecraft mc = Minecraft.getInstance();

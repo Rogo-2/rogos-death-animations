@@ -6,6 +6,7 @@
 		"CameraMixin",
 		"ClientLevelMixin",
 		"DeathScreenAccessor",
+		"EntityCullMixin",
 		"EntityRendererMixin",
 		"GameRendererAccessor",
 		"HudMixin",

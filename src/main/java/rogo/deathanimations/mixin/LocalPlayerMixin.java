@@ -23,6 +23,20 @@ import java.util.List;
  */
 @Mixin(LocalPlayer.class)
 public abstract class LocalPlayerMixin {
+	/**
+	 * Minecraft removes your own body exactly 1 second after you die, which froze it there: long effects
+	 * (Launch, Fade away, a long Time) stopped halfway. With an effect longer than 1 second, the death
+	 * timer keeps counting and the body stays; the mod hides it itself when the effect is done.
+	 */
+	@Inject(method = "tickDeath", at = @At("HEAD"), cancellable = true)
+	private void rda$longerDeath(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		LocalPlayer self = (LocalPlayer) (Object) this;
+		ModConfig.TargetSettings settings = rogo.deathanimations.client.DeathStyles.settingsFor(self);
+		if (settings == null || settings.style.hidesBody || settings.durationTicks <= 20) return;
+		if (self.deathTime < 32000) self.deathTime++;
+		ci.cancel();
+	}
+
 	@Inject(method = "shouldShowDeathScreen", at = @At("RETURN"), cancellable = true)
 	private void rda$alwaysShowDeath(CallbackInfoReturnable<Boolean> cir) {
 		ModConfig config = ModConfig.get();

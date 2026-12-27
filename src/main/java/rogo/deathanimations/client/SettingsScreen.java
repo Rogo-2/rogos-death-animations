@@ -482,7 +482,7 @@ public class SettingsScreen extends Screen {
 			}, x, y, w));
 			preset.setTooltip(tip((on == null ? "Custom: your own settings from the steps below." : on.name() + ": " + on.description() + ".")
 					+ "\nClick to pick a preset. Changing anything below makes it Custom."
-					+ "\nPresets don't change your death screen or auto respawn."));
+					+ "\nPresets don't change auto respawn or button times."));
 			y += ROW + 4;
 
 			// ---- the timeline: Effect → Camera → Screen → Respawn
@@ -554,7 +554,10 @@ public class SettingsScreen extends Screen {
 				ModConfig.MIN_DURATION_TICKS, ModConfig.MAX_DURATION_TICKS, ModConfig.DURATION_STEP_TICKS,
 				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0),
 				() -> s.durationTicks, v -> s.durationTicks = v, changed));
-		duration.setTooltip(tip("How long the effect lasts."));
+		duration.setTooltip(tip(style == DeathStyle.LAUNCH ? "How long the body flies up (it also spins faster when it's shorter)."
+				: style == DeathStyle.FADE ? "How long the body takes to fade away."
+				: style.hidesBody ? "This style hides the body right away, so there's no time to set."
+				: "How long the body stays before it goes."));
 		duration.active = !style.hidesBody;
 		y += ROW;
 
@@ -565,7 +568,7 @@ public class SettingsScreen extends Screen {
 		amount.setTooltip(tip("How many particles. 0% = none."));
 		ValueSlider speed = panel(new ValueSlider(x2, y, half, 20, "Speed", 25, 300, 5,
 				v -> v + "%", () -> s.particleSpeed, v -> s.particleSpeed = v, changed));
-		speed.setTooltip(tip("How fast the particles fly out."));
+		speed.setTooltip(tip("How fast the particles play out. They go the same distance, just faster or slower.\nUnder 100%: they land, lie there a second, then go."));
 		y += ROW;
 		ValueSlider size = panel(new ValueSlider(x, y, half, 20, "Size", 25, 300, 5,
 				v -> v + "%", () -> s.effectSize, v -> s.effectSize = v, changed));
@@ -681,7 +684,7 @@ public class SettingsScreen extends Screen {
 			soundHintY = y + 22; // "↑ Click to change" under the button
 			contentBottom = Math.max(contentBottom, soundHintY + 10 + panelScroll);
 		}
-		volume.setTooltip(tip("Volume of this tab's sound (Master volume on Home counts too)."));
+		volume.setTooltip(tip("Volume of this tab's sounds, from 0% (silent) up to 200%.\nMaster volume on Home counts on top of it."));
 		volume.active = s.soundMode != SoundMode.OFF; // also Minecraft's own death sound (Vanilla, or a style without its own sound)
 	}
 
@@ -694,7 +697,7 @@ public class SettingsScreen extends Screen {
 			"What happens to your body when you die: the effect, its colour and its sound.",
 			"What your camera does while you're dead.",
 			"What you see while you're dead: the death screen, screen effects and death text.",
-			"How you come back: auto respawn and the camera flying back into your eyes."};
+			"How you come back: auto respawn and the respawn animation."};
 	private int timelineLineY = -1, timelineArrowY = -1, ownDeathAboutY = -1, aboutLineY = -1;
 	private final List<Integer> timelineArrows = new ArrayList<>();
 
@@ -710,7 +713,8 @@ public class SettingsScreen extends Screen {
 					this.rebuildWidgets();
 				}));
 		camera.setTooltip(tip("First person: stays in your eyes, like normal.\nPull back: pulls back and up, looking at your body.\n"
-				+ "Fly up: rises up and tips forward to look down.\nCircle: slowly circles around your body.\nLook at killer: you turn to look at whoever killed you."));
+				+ "Fly up: rises up and tips forward to look down.\nCircle: slowly circles around your body.\nLook at killer: you turn to look at whoever killed you.\n"
+				+ "With Launch, Pull back, Fly up and Circle rise with your body to keep it in view."));
 		y += ROW;
 		ValueSlider distance = panel(new ValueSlider(x, y, half, 20, "Distance", 2, 20, 1,
 				v -> v + " blocks", () -> o.cameraDistance, v -> o.cameraDistance = v, () -> {
@@ -751,7 +755,7 @@ public class SettingsScreen extends Screen {
 				ticks -> String.format(Locale.ROOT, "%.1fs", ticks / 20.0) + (ticks == 20 ? " (default)" : ""),
 				() -> o.vanillaButtonDelayTicks, v -> o.vanillaButtonDelayTicks = v, () -> {
 		}));
-		delay.setTooltip(tip(o.customScreen ? "How long you watch before the Respawn and Title screen buttons show up."
+		delay.setTooltip(tip(o.customScreen ? "How long you watch before the Respawn and Title screen buttons show up.\nNever before your death effect is done."
 				: "When Minecraft's death screen turns its buttons on.\nMinecraft's default is 1 second."));
 		delay.active = !(o.customScreen && o.autoRespawnMode == AutoRespawnMode.ON);
 		y += ROW;
@@ -780,7 +784,7 @@ public class SettingsScreen extends Screen {
 		ValueSlider fadeOut = panel(new ValueSlider(x, y, half, 20, "Fade out", 2, 40, 1,
 				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0), () -> o.fadeOutTicks, v -> o.fadeOutTicks = v, () -> {
 		}));
-		fadeOut.setTooltip(tip("With auto respawn: how long the screen takes to fade to black at the end of your death."));
+		fadeOut.setTooltip(tip("Cinematic with auto respawn: how long the screen takes to fade to black before you respawn."));
 		fadeOut.active = o.autoRespawnMode != AutoRespawnMode.OFF && o.customScreen;
 		y += ROW;
 
@@ -903,11 +907,11 @@ public class SettingsScreen extends Screen {
 				}));
 		auto.setTooltip(tip("Server default: if the server has instant respawn, you respawn by itself after the animation.\n"
 				+ "On: fades to black and respawns you by itself (needs the Cinematic death screen).\n"
-				+ "Off: always the death screen with buttons."));
+				+ "Off: always the death screen with buttons, even where respawn is instant."));
 		ValueSlider after = panel(new ValueSlider(x2, y, half, 20, "Respawn after", 0, 200, 10,
 				ticks -> String.format(Locale.ROOT, "%.1fs", ticks / 20.0), () -> o.buttonDelayTicks, v -> o.buttonDelayTicks = v, () -> {
 		}));
-		after.setTooltip(tip("With auto respawn On: how long you watch before you respawn."));
+		after.setTooltip(tip("With auto respawn On: how long you watch before you respawn.\nNever before your death effect is done."));
 		after.active = o.autoRespawnMode == AutoRespawnMode.ON && o.customScreen;
 		y += ROW;
 
@@ -935,7 +939,7 @@ public class SettingsScreen extends Screen {
 		ValueSlider fadeIn = panel(new ValueSlider(x, y, half, 20, "Fade in", 2, 40, 1,
 				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0), () -> o.fadeInTicks, v -> o.fadeInTicks = v, () -> {
 		}));
-		fadeIn.setTooltip(tip("With auto respawn: how long the screen takes to come back from black after you respawn."));
+		fadeIn.setTooltip(tip("Cinematic with auto respawn: how long the screen takes to come back from black after you respawn."));
 		fadeIn.active = o.autoRespawnMode != AutoRespawnMode.OFF && o.customScreen;
 		y += ROW;
 
@@ -1044,7 +1048,7 @@ public class SettingsScreen extends Screen {
 			Button open = this.addRenderableWidget(Button.builder(Component.literal("Open folder"), b -> MySounds.openFolder())
 					.bounds(x, y, half, 20).build());
 			open.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-					"Put your .ogg sound files in this folder, then press Reload.")));
+					"Put your .ogg sound files in this folder, then press Reload custom sounds.")));
 			reloadButtonX = x + half + 4 + half / 2;
 			reloadButtonY = y;
 			Button reload = this.addRenderableWidget(Button.builder(Component.literal("Reload custom sounds"), b -> {
@@ -1053,7 +1057,7 @@ public class SettingsScreen extends Screen {
 				this.rebuildWidgets(); // the red warning goes away once the pack is on
 			}).bounds(x + half + 4, y, half, 20).build());
 			reload.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-					"Loads the files from the folder (a few seconds of loading, like F3+T).")));
+					"Loads the sound files from the folder. The game loads for a few seconds, like when you change resource packs.")));
 			y += ROW;
 			ownListTop = y;
 		}
@@ -1173,7 +1177,7 @@ public class SettingsScreen extends Screen {
 			Button here = this.addRenderableWidget(Button.builder(Component.literal("Preview in box"),
 					button -> previews.get(target).restart(true)).bounds(bx, y, bw, 20).build());
 			here.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(cameraPage
-					? "The camera can only be previewed on the stage." : "Plays it in this box.")));
+					? "The camera can only be previewed on the stage." : "Plays it in this box. Click again to start over.")));
 			here.active = !cameraPage;
 			Button inWorld = this.addRenderableWidget(Button.builder(Component.literal("Preview on stage"), button -> {
 				PreviewPanel.stopListSound();
@@ -1184,15 +1188,15 @@ public class SettingsScreen extends Screen {
 			}).bounds(bx + bw + gap, y, bw, 20).build());
 			if (cameraPage) inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Plays your death on the stage, from your own eyes: the effect, the camera and the respawn animation.\n"
-							+ "Only you can see it. Esc stops it.")));
+							+ "Only you can see it.")));
 			else if (target == Target.MY_DEATH) inWorld.setTooltip(tip("Plays only the effect on the stage, seen from the side.\n"
 					+ "The Camera, Screen and Respawn steps show your whole death from your own eyes."));
 			else inWorld.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
 					"Plays it for real on a stage high above you. Only you can see it.\n"
-							+ "Esc stops it. The settings come back by themselves.")));
+							+ "The settings come back by themselves when it's done.")));
 			Button stage = this.addRenderableWidget(Button.builder(Component.literal("Stage settings"),
 					button -> Screens.open(new StageSettingsScreen(this, pendingHoverBoxes))).bounds(bx + 2 * bw + gap + arrowGap, y, bw, 20).build());
-			stage.setTooltip(tip("How Preview on stage is filmed: angle, distance, time of day..."));
+			stage.setTooltip(tip("How Preview on stage looks: camera angle and distance, time, weather, crosshair, chat, quality and sound."));
 			int rw = 110, rx = left() + (2 * half() + 4 - rw) / 2, ry = this.height - 52;
 			int yesX = 0, noX = 0;
 			if (confirmingReset && !pickingSound) { // the question sits on the right, so the warning has room on its left
