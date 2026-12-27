@@ -2,7 +2,7 @@ package rogo.deathanimations.client;
 
 public enum SoundMode {
 	/** the style's own sounds, plus the game's normal death sound */
-	DEFAULT("Default"),
+	DEFAULT("Style's sound"),
 	/** only the game's normal death sound, nothing extra */
 	VANILLA("Vanilla"),
 	/** your chosen sound, plus the game's normal death sound */

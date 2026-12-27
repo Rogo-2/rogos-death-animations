@@ -46,7 +46,7 @@ public final class DeathEffects {
 			/*LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
 			*///?}
 			bolt.setId(nextFakeId--);
-			if (settings.soundMode != SoundMode.DEFAULT) DeathSounds.markSilentBolt(bolt.getId()); // no thunder
+			DeathSounds.setBoltVolume(bolt.getId(), DeathSounds.thunderVolume(settings)); // thunder at your volume (none unless Style's sound)
 			bolt.setPos(entity.getX(), entity.getY(), entity.getZ());
 			level.addEntity(bolt); // the bolt plays its own thunder on your side only
 		}
@@ -55,9 +55,10 @@ public final class DeathEffects {
 	/** Called once when the duration ends. (The poof cloud itself is played by Corpses.) */
 	public static void onDeathEnd(LivingEntity entity, ModConfig.TargetSettings settings, Vec3 bodyPos) {
 		ClientLevel level = Minecraft.getInstance().level;
-		if (level == null || settings.style != DeathStyle.LAUNCH) return;
-		Vec3 top = bodyPos.add(0, EffectRecipe.launchOffset(settings, 1F) + entity.getBbHeight() / 2, 0);
-		play(level, top, EffectRecipe.end(settings), settings);
+		if (level == null) return;
+		double lift = settings.style == DeathStyle.LAUNCH ? EffectRecipe.launchOffset(settings, 1F) : 0;
+		Vec3 middle = bodyPos.add(0, lift + entity.getBbHeight() / 2, 0);
+		play(level, middle, EffectRecipe.end(settings), settings); // (the poof itself is played by Corpses)
 	}
 
 	private static void play(ClientLevel level, Vec3 center, EffectRecipe.Effect effect, ModConfig.TargetSettings settings) {
@@ -66,27 +67,78 @@ public final class DeathEffects {
 				double[] v = randomDirection(burst.speed());
 				ParticleOptions particle = particleFor(burst, settings);
 				if (particle == null) continue;
-				boolean dust = burst.kind() == EffectRecipe.Kind.DUST || burst.kind() == EffectRecipe.Kind.SPARK;
-				if (!dust) {
-					level.addParticle(particle, center.x, center.y, center.z, v[0], v[1], v[2]);
-					continue;
+				if (!particleSettingAllows()) continue;
+				EffectRecipe.Kind kind = burst.kind();
+				boolean dust = kind == EffectRecipe.Kind.DUST || kind == EffectRecipe.Kind.SPARK || kind == EffectRecipe.Kind.SHARD;
+				double k = burst.time(); // Speed: the same burst, played faster or slower
+				Particle p;
+				if (dust) {
+					// Minecraft throws away the speed it's given for dust (random small speed, then 10% of it),
+					// which kept the coloured particles in a clump. So set the speed ourselves after spawning.
+					p = Minecraft.getInstance().particleEngine.createParticle(particle, center.x, center.y, center.z, 0, 0, 0);
+					if (p == null) continue;
+					if (kind == EffectRecipe.Kind.SHARD) { // thrown out and a bit up, then they fall with gravity and land
+						p.setParticleSpeed(v[0] * DUST_SPEED * 1.4 * k, (v[1] * DUST_SPEED * 1.4 + 0.15) * k, v[2] * DUST_SPEED * 1.4 * k);
+						((rogo.deathanimations.mixin.ParticleAccessor) p).rda$setGravity(0.9F);
+					} else {
+						p.setParticleSpeed(v[0] * DUST_SPEED * k, v[1] * DUST_SPEED * k, v[2] * DUST_SPEED * k);
+					}
+				} else {
+					p = Minecraft.getInstance().particleEngine.createParticle(particle, center.x, center.y, center.z, v[0] * k, v[1] * k, v[2] * k);
+					if (p == null) continue;
+					if (burst.size() != 1F) p.scale(burst.size()); // Size (dust gets its size from its colour options instead)
+					if (kind == EffectRecipe.Kind.TOTEM && settings.colorMode != ColorMode.AUTO
+							&& p instanceof net.minecraft.client.particle.SimpleAnimatedParticle totem) {
+						totem.setColor(EffectColor.pick(settings, RANDOM)); // Default keeps the real green and yellow
+					}
 				}
-				// Minecraft throws away the speed it's given for dust (random small speed, then 10% of it),
-				// which kept the coloured particles in a clump. So set the speed ourselves after spawning.
-				Particle p = Minecraft.getInstance().particleEngine.createParticle(particle, center.x, center.y, center.z, 0, 0, 0);
-				if (p != null) p.setParticleSpeed(v[0] * DUST_SPEED, v[1] * DUST_SPEED, v[2] * DUST_SPEED);
+				if (k != 1.0) playFaster(p, k);
+				if (k < 1.0) LANDS_AND_GOES.add(p); // slowed down: once it lands, it's done (no long wait on the ground)
 			}
 		}
 		for (EffectRecipe.Sound sound : effect.sounds()) {
-			level.playLocalSound(center.x, center.y, center.z, sound.event(), SoundSource.PLAYERS,
-					sound.volume(), sound.pitch(), false);
+			float[] loud = EffectRecipe.loudness(sound.volume()); // over 100%: the same sound a few times at once
+			for (int i = 0; i < (int) loud[1]; i++) {
+				level.playLocalSound(center.x, center.y, center.z, sound.event(), SoundSource.PLAYERS,
+						loud[0], sound.pitch(), false);
+			}
 		}
+	}
+
+	/**
+	 * Plays a particle k times faster: same path, same distance, just quicker (k under 1 = slower).
+	 * More speed, less slow-down per tick, more gravity per tick, shorter life.
+	 */
+	private static final java.util.Set<Particle> LANDS_AND_GOES = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+	/** For the particle mixin: true for a slowed-down particle of ours that should go soon after it lands. */
+	public static boolean goesWhenLanded(Particle p) {
+		return LANDS_AND_GOES.contains(p);
+	}
+
+	private static void playFaster(Particle p, double k) {
+		var a = (rogo.deathanimations.mixin.ParticleAccessor) p;
+		a.rda$setFriction((float) Math.pow(a.rda$getFriction(), k));
+		a.rda$setGravity((float) (a.rda$getGravity() * k * k));
+		p.setLifetime(Math.max(2, (int) Math.round(p.getLifetime() / k)));
+	}
+
+	/** Follows the player's Particles setting like Minecraft does (All, Decreased, Minimal). */
+	private static boolean particleSettingAllows() {
+		return switch (Minecraft.getInstance().options.particles().get()) {
+			case ALL -> true;
+			case DECREASED -> RANDOM.nextInt(3) != 0;
+			case MINIMAL -> false;
+		};
 	}
 
 	private static ParticleOptions particleFor(EffectRecipe.Burst burst, ModConfig.TargetSettings settings) {
 		return switch (burst.kind()) {
 			case DUST -> new DustParticleOptions(EffectColor.pick(settings, RANDOM), Math.min(4F, burst.size()));
 			case SPARK -> new DustParticleOptions(EffectColor.lighten(EffectColor.pick(settings, RANDOM), 0.55F), Math.min(4F, burst.size()));
+			case SHARD -> new DustParticleOptions(EffectColor.pick(settings, RANDOM), Math.min(4F, burst.size()));
+			case SMOKE -> ParticleTypes.LARGE_SMOKE;
+			case EMBER -> ParticleTypes.LAVA;
 			case CRIT -> ParticleTypes.CRIT;
 			case END_ROD -> ParticleTypes.END_ROD;
 			case PORTAL -> ParticleTypes.REVERSE_PORTAL;

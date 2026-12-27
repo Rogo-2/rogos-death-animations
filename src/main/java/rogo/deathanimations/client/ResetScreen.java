@@ -82,7 +82,7 @@ public class ResetScreen extends Screen {
 		int cx = this.width / 2, y = this.height / 2 - 10;
 		g.centeredText(this.font, this.title, cx, y - 50, 0xFFFFFFFF);
 		g.centeredText(this.font, Component.literal("Every setting of the mod goes back to how it was when you installed it."), cx, y - 34, 0xFFA0A0A0);
-		g.centeredText(this.font, Component.literal("Type confirm and press Enter to do it."), cx, y - 22, 0xFFA0A0A0);
+		g.centeredText(this.font, Component.literal("Type confirm, then press Reset everything."), cx, y - 22, 0xFFA0A0A0);
 		g.centeredText(this.font, Component.literal("This can't be undone."), cx, y + 58, 0xFFFF5555);
 	}
 }

@@ -61,15 +61,25 @@ public final class StageSettings {
 				.create(x1, y, col, 20, Component.literal("Time"), (button, value) -> config.previewTime = value);
 		time.setTooltip(tip("Time of day during previews, only on your screen.\nOnly works while you're in the Overworld."));
 		add.accept(time);
-		CycleButton<Boolean> quality = CycleButton.booleanBuilder(Component.literal("High"), Component.literal("Low"), config.previewStageHighQuality)
-				.create(x2, y, col, 20, Component.literal("Quality"), (button, value) -> config.previewStageHighQuality = value);
-		quality.setTooltip(tip("High: the grass floor looks smooth everywhere.\nLow: fewer floor tiles, for slower computers."));
-		add.accept(quality);
+		CycleButton<PreviewWeather> weather = CycleButton.builder((PreviewWeather w) -> Component.literal(w.label), config.previewWeather)
+				.withValues(PreviewWeather.values())
+				.create(x2, y, col, 20, Component.literal("Weather"), (button, value) -> config.previewWeather = value);
+		weather.setTooltip(tip("Weather during previews, only on your screen.\nRain only shows where it can rain (not in deserts, snow in cold places)."));
+		add.accept(weather);
 		y += ROW;
 		CycleButton<Boolean> crosshair = CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)
 				.create(x1, y, col, 20, Component.literal("Crosshair"), (button, value) -> config.previewHideCrosshair = value);
 		crosshair.setTooltip(tip("Hides your crosshair while a preview plays, so it's not in the middle of the shot."));
 		add.accept(crosshair);
+		CycleButton<Boolean> chat = CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideChat)
+				.create(x2, y, col, 20, Component.literal("Chat"), (button, value) -> config.previewHideChat = value);
+		chat.setTooltip(tip("Hides the chat while a preview plays."));
+		add.accept(chat);
+		y += ROW;
+		CycleButton<Boolean> quality = CycleButton.booleanBuilder(Component.literal("High"), Component.literal("Low"), config.previewStageHighQuality)
+				.create(x1, y, col, 20, Component.literal("Quality"), (button, value) -> config.previewStageHighQuality = value);
+		quality.setTooltip(tip("High: the grass floor looks smooth everywhere.\nLow: fewer floor tiles, for slower computers."));
+		add.accept(quality);
 		return y + ROW;
 	}
 }

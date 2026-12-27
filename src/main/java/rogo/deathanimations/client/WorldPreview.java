@@ -141,12 +141,47 @@ public final class WorldPreview {
 		return Math.floorDiv(real, 24000L) * 24000L + time.ticks; // same day (and moon), other time
 	}
 
+	/** The weather while a preview plays (the one you picked), otherwise the real one. */
+	public static float previewRain(float real) {
+		if (returnTo == null || ticks >= endAt - 2) return real;
+		PreviewWeather w = ModConfig.get().previewWeather;
+		return w == null || w.rain < 0 ? real : w.rain;
+	}
+
+	public static float previewThunder(float real) {
+		if (returnTo == null || ticks >= endAt - 2) return real;
+		PreviewWeather w = ModConfig.get().previewWeather;
+		return w == null || w.thunder < 0 ? real : w.thunder;
+	}
+
+	/** "Press Esc to exit" shows during every stage preview. */
+	public static boolean showsEscHint() {
+		return returnTo != null && !escaping && ticks < endAt - 4;
+	}
+
+	/** True while a preview is playing and the chat should be hidden. */
+	public static boolean hidesChat() {
+		return locksMovement() && ModConfig.get().previewHideChat;
+	}
+
 	/** True while a preview is playing and the crosshair should be hidden. */
 	public static boolean hidesCrosshair() {
 		return locksMovement() && ModConfig.get().previewHideCrosshair;
 	}
 
 	/** The camera preview, from the death until the "respawn" (screen effects show then). */
+	/** the camera preview respawns by itself (auto respawn On, or Server default on a server with instant respawn) */
+	private static boolean previewAuto = false;
+
+	public static boolean previewAutoRespawn() {
+		return previewAuto;
+	}
+
+	/** The stage's stand-in body (its death sound already has the right volume). */
+	public static boolean isPreviewBody(net.minecraft.world.entity.Entity entity) {
+		return entity != null && entity == dummy;
+	}
+
 	public static int ticksSinceDeath() {
 		return ticks - KILL_AT;
 	}
@@ -195,7 +230,11 @@ public final class WorldPreview {
 		dummy.yBodyRot = player.yBodyRot;
 		dummy.yBodyRotO = player.yBodyRot;
 		// with buttons: they come at your time, stay a moment, then Respawn gets "clicked"
-		boolean buttons = !(cameraSettings.customScreen && cameraSettings.autoRespawnMode == AutoRespawnMode.ON);
+		// Server default: ask the server's rule right now (instant respawn or not), like a real death would
+		if (mc.player != null) mc.player.shouldShowDeathScreen();
+		previewAuto = cameraSettings.customScreen && (cameraSettings.autoRespawnMode == AutoRespawnMode.ON
+				|| (cameraSettings.autoRespawnMode == AutoRespawnMode.SERVER_DEFAULT && OwnDeath.serverWantsInstantRespawn()));
+		boolean buttons = !previewAuto;
 		int buttonTime = cameraSettings.customScreen ? cameraSettings.buttonDelayTicks : cameraSettings.vanillaButtonDelayTicks;
 		int deathTicks = buttons ? Math.max(40, buttonTime + PreviewDeathScreen.SHOW_TICKS) : Math.max(60, cameraSettings.buttonDelayTicks);
 		respawnAt = KILL_AT + deathTicks;
@@ -265,7 +304,7 @@ public final class WorldPreview {
 		escaping = false;
 		ScreenFade.holdBlack(); // starts black and fades in once the stage is drawn: no flash
 		int effectTicks = settings.style.hidesBody ? 20 : settings.durationTicks;
-		endAt = KILL_AT + effectTicks + AFTER;
+		endAt = KILL_AT + effectTicks + AFTER + EffectRecipe.slowParticleExtra(settings); // slow particles get time to land
 		Screens.open(null);
 	}
 
@@ -308,16 +347,16 @@ public final class WorldPreview {
 			DeathCamera.startPreview(cameraSettings, dummy.position(), dummy.getYRot(), dummy.getXRot(), dummy.getEyeHeight());
 		}
 		if (asYou && ticks == respawnAt && !escaping
-				&& !(cameraSettings.customScreen && cameraSettings.autoRespawnMode == AutoRespawnMode.ON)) {
+				&& !previewAuto) {
 			PreviewPanel.playUi(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.25F, 1F); // the Respawn "click"
 		}
 		if (asYou && ticks == respawnAt) {
 			// "respawn": the body goes, the camera comes back into your eyes
-			if (cameraSettings.autoRespawnMode == AutoRespawnMode.ON && !escaping) ScreenFade.fadeIn(cameraSettings.fadeInTicks);
+			if (previewAuto && !escaping) ScreenFade.fadeIn(cameraSettings.fadeInTicks);
 			removeDummy();
 			DeathCamera.endPreview();
 		}
-		if (asYou && !escaping && cameraSettings.autoRespawnMode == AutoRespawnMode.ON && ticks == respawnAt - cameraSettings.fadeOutTicks) {
+		if (asYou && !escaping && previewAuto && ticks == respawnAt - cameraSettings.fadeOutTicks) {
 			ScreenFade.fadeOut(cameraSettings.fadeOutTicks);
 		}
 
@@ -326,9 +365,10 @@ public final class WorldPreview {
 			dummy.setHealth(0F);   // starts dying: the mod's normal death code takes over from here
 			if (!DeathSounds.replacesVanillaSound(settings)) { // Minecraft's death sound, only when that's the sound you picked
 				boolean zombie = dummy instanceof Zombie;
-				mc.level.playLocalSound(dummy.getX(), dummy.getY(), dummy.getZ(),
+				float volume = settings.soundVolume / 100F * ModConfig.get().masterVolume / 100F; // tab volume x master
+				if (volume > 0F) mc.level.playLocalSound(dummy.getX(), dummy.getY(), dummy.getZ(),
 						zombie ? SoundEvents.ZOMBIE_DEATH : SoundEvents.PLAYER_DEATH,
-						zombie ? SoundSource.HOSTILE : SoundSource.PLAYERS, 1F, 1F, false);
+						zombie ? SoundSource.HOSTILE : SoundSource.PLAYERS, volume, 1F, false);
 			}
 		}
 

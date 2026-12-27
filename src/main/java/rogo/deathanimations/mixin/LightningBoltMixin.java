@@ -17,7 +17,8 @@ public abstract class LightningBoltMixin {
 			target = "Lnet/minecraft/world/level/Level;playLocalSound(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ)V"))
 	private void rda$maybeSilent(Level level, double x, double y, double z, SoundEvent sound, SoundSource source,
 								 float volume, float pitch, boolean distanceDelay) {
-		if (DeathSounds.isSilentBolt(((Entity) (Object) this).getId())) return;
-		level.playLocalSound(x, y, z, sound, source, volume, pitch, distanceDelay);
+		float factor = DeathSounds.boltVolume(((Entity) (Object) this).getId());
+		if (factor <= 0F) return;
+		level.playLocalSound(x, y, z, sound, source, volume * factor, pitch, distanceDelay);
 	}
 }

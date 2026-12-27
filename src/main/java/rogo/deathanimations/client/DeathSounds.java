@@ -14,14 +14,22 @@ public final class DeathSounds {
 	private DeathSounds() {
 	}
 
-	private static final Set<Integer> SILENT_BOLTS = new HashSet<>();
+	/** our lightning bolts and how loud their thunder is (0 = silent) */
+	private static final java.util.Map<Integer, Float> BOLT_VOLUME = new java.util.HashMap<>();
 
-	public static void markSilentBolt(int id) {
-		SILENT_BOLTS.add(id);
+	public static void setBoltVolume(int id, float factor) {
+		BOLT_VOLUME.put(id, factor);
 	}
 
-	public static boolean isSilentBolt(int id) {
-		return SILENT_BOLTS.contains(id);
+	/** 1 for normal lightning, our setting for the mod's bolts. */
+	public static float boltVolume(int id) {
+		return BOLT_VOLUME.getOrDefault(id, 1F);
+	}
+
+	/** Thunder for the Lightning style: its own sound, so it follows Style's sound and the Volume (x Master). */
+	public static float thunderVolume(ModConfig.TargetSettings s) {
+		if (s.soundMode != SoundMode.DEFAULT) return 0F;
+		return s.soundVolume / 100F * ModConfig.get().masterVolume / 100F;
 	}
 
 	/**
@@ -42,16 +50,36 @@ public final class DeathSounds {
 	}
 
 	public static boolean shouldMute(ClientLevel level, double x, double y, double z, SoundEvent sound) {
+		ModConfig.TargetSettings s = settingsForDeathSound(level, x, y, z, sound);
+		return s != null && replacesVanillaSound(s);
+	}
+
+	/**
+	 * When Minecraft's own death sound does play: how loud, from the tab's Volume and the Master volume
+	 * (1 = unchanged). -1 if this isn't a death sound we look after.
+	 */
+	public static float vanillaVolume(ClientLevel level, double x, double y, double z, SoundEvent sound) {
+		ModConfig.TargetSettings s = settingsForDeathSound(level, x, y, z, sound);
+		if (s == null || replacesVanillaSound(s)) return -1F;
+		return s.soundVolume / 100F * ModConfig.get().masterVolume / 100F;
+	}
+
+	/**
+	 * The settings of the entity this death sound belongs to, or null.
+	 * (The server sends the death sound, sometimes before the client even knows the entity died,
+	 * so this matches the sound's name with the entity type instead.)
+	 */
+	private static ModConfig.TargetSettings settingsForDeathSound(ClientLevel level, double x, double y, double z, SoundEvent sound) {
 		ModConfig config = ModConfig.get();
-		if (!config.activeHere()) return false;
+		if (!config.activeHere()) return null;
 		String path = sound.location().getPath();
-		if (!path.startsWith("entity.") || !path.endsWith(".death")) return false;
+		if (!path.startsWith("entity.") || !path.endsWith(".death")) return null;
 		AABB box = new AABB(x - 1.5, y - 1.5, z - 1.5, x + 1.5, y + 2.5, z + 1.5);
 		for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, box)) {
+			if (WorldPreview.isPreviewBody(entity)) continue; // the preview plays its own sound at the right volume
 			String type = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
-			if (!path.equals("entity." + type + ".death")) continue;
-			if (replacesVanillaSound(config.settingsFor(DeathStyles.targetOf(entity)))) return true;
+			if (path.equals("entity." + type + ".death")) return config.settingsFor(DeathStyles.targetOf(entity));
 		}
-		return false;
+		return null;
 	}
 }

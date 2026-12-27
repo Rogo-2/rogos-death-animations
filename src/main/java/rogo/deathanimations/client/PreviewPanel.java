@@ -43,6 +43,7 @@ public final class PreviewPanel {
 		double x, y, vx, vy; // blocks, relative to the body's feet
 		int age, life, color;
 		float size;          // blocks
+		double time = 1;     // Speed: 2 = the same path in half the time
 	}
 
 	private final ModConfig.TargetSettings settings;
@@ -76,6 +77,7 @@ public final class PreviewPanel {
 		lastTick = -1;
 		particles.clear();
 		lightningUntil = -1;
+		stopBoxSounds(); // pressing Preview again cuts the sounds of the last run
 		soundsThisLoop = play;
 		playing = play;
 	}
@@ -89,7 +91,7 @@ public final class PreviewPanel {
 	}
 
 	private int loopLength() {
-		return deathEndTick() + AFTER_TICKS + (settings.style.hidesBody ? 20 : 0);
+		return deathEndTick() + AFTER_TICKS + (settings.style.hidesBody ? 20 : 0) + EffectRecipe.slowParticleExtra(settings);
 	}
 
 	private float bodyHeight() {
@@ -111,9 +113,16 @@ public final class PreviewPanel {
 				}
 				p.x += p.vx;
 				p.y += p.vy;
+				if (p.y < 0 && p.kind != EffectRecipe.Kind.EXPLOSION) { // the ground: particles land on it like in the game
+					p.y = 0;
+					p.vy = 0;
+					p.vx *= 0.7;
+					if (p.time < 1) p.life = Math.min(p.life, p.age + 20); // slowed down: lies on the ground a second, then goes
+				}
 				double[] fg = physics(p.kind);
-				p.vx *= fg[0];
-				p.vy = p.vy * fg[0] - fg[1];
+				double friction = Math.pow(fg[0], p.time), gravity = fg[1] * p.time * p.time;
+				p.vx *= friction;
+				p.vy = p.vy * friction - gravity;
 			}
 		}
 	}
@@ -122,12 +131,17 @@ public final class PreviewPanel {
 		EffectRecipe.Effect effect = EffectRecipe.start(settings);
 		spawn(effect, bodyHeight() / 2);
 		sounds(effect);
+		if (soundsThisLoop && !DeathSounds.replacesVanillaSound(settings)) { // Vanilla (or a style without its own sound): Minecraft's death sound
+			float volume = settings.soundVolume / 100F * ModConfig.get().masterVolume / 100F;
+			if (volume > 0F) playBox(zombie ? SoundEvents.ZOMBIE_DEATH : SoundEvents.PLAYER_DEATH, volume, 1F);
+		}
 		if (settings.style == DeathStyle.LIGHTNING) {
 			lightningUntil = IDLE_TICKS + LIGHTNING_TICKS;
 			boltSeed = random.nextLong(); // a new bolt shape every time
-			if (soundsThisLoop && settings.soundMode == SoundMode.DEFAULT) {
-				playUi(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.35F, 0.9F);
-				playUi(SoundEvents.LIGHTNING_BOLT_IMPACT, 0.5F, 1.0F);
+			float thunder = DeathSounds.thunderVolume(settings); // follows Style's sound and the Volume
+			if (soundsThisLoop && thunder > 0F) {
+				playBox(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.35F * thunder, 0.9F);
+				playBox(SoundEvents.LIGHTNING_BOLT_IMPACT, 0.5F * thunder, 1.0F);
 			}
 		}
 	}
@@ -149,10 +163,20 @@ public final class PreviewPanel {
 				p.x = 0;
 				p.y = centerY;
 				// dust gets half speed in the world too (see DeathEffects), so it spreads the same here
-				double factor = burst.kind() == EffectRecipe.Kind.DUST || burst.kind() == EffectRecipe.Kind.SPARK ? 0.5 : 1.0;
+				double factor = burst.kind() == EffectRecipe.Kind.DUST || burst.kind() == EffectRecipe.Kind.SPARK ? 0.5
+						: burst.kind() == EffectRecipe.Kind.SHARD ? 0.7 : 1.0;
 				p.vx = (v[0] + v[2] * 0.35) * factor; // a bit of the depth movement shows sideways
 				p.vy = v[1] * factor;
+				if (burst.kind() == EffectRecipe.Kind.SHARD) p.vy += 0.15;
+				if (burst.kind() == EffectRecipe.Kind.EMBER) { // lava bits pick their own jump, like the real ones
+					p.vx = (random.nextDouble() - 0.5) * 0.12;
+					p.vy = 0.2 + random.nextDouble() * 0.15;
+				}
 				p.life = lifeFor(burst.kind());
+				p.time = burst.time(); // Speed plays the same burst faster, like in the world
+				p.vx *= p.time;
+				p.vy *= p.time;
+				p.life = Math.max(2, (int) Math.round(p.life / p.time));
 				p.size = baseSize(burst.kind()) * burst.size();
 				p.color = colorFor(burst.kind());
 				if (burst.kind() == EffectRecipe.Kind.POOF) {
@@ -166,7 +190,25 @@ public final class PreviewPanel {
 
 	private void sounds(EffectRecipe.Effect effect) {
 		if (!soundsThisLoop) return;
-		for (EffectRecipe.Sound sound : effect.sounds()) playUi(sound.event(), Math.min(1F, sound.volume()), sound.pitch());
+		for (EffectRecipe.Sound sound : effect.sounds()) playBox(sound.event(), sound.volume(), sound.pitch());
+	}
+
+	/** the sounds this box is playing, so Preview again can stop them */
+	private final List<SimpleSoundInstance> boxSounds = new ArrayList<>();
+
+	/** Plays a box sound; over 100% it plays the same sound a few times at once (Minecraft caps one sound at 100%). */
+	private void playBox(SoundEvent sound, float volume, float pitch) {
+		float[] loud = EffectRecipe.loudness(volume);
+		for (int i = 0; i < (int) loud[1]; i++) {
+			SimpleSoundInstance instance = uiSound(sound, loud[0], pitch);
+			boxSounds.add(instance);
+			Minecraft.getInstance().getSoundManager().play(instance);
+		}
+	}
+
+	private void stopBoxSounds() {
+		for (SimpleSoundInstance instance : boxSounds) Minecraft.getInstance().getSoundManager().stop(instance);
+		boxSounds.clear();
 	}
 
 	static void playUi(SoundEvent sound, float volume, float pitch) {
@@ -202,10 +244,13 @@ public final class PreviewPanel {
 			case CRIT -> new double[]{0.75, 0.02};
 			case END_ROD -> new double[]{0.91, 0.0};
 			case PORTAL -> new double[]{0.88, 0.0};
-			case TOTEM -> new double[]{0.92, 0.012};
+			case TOTEM -> new double[]{0.6, 0.05}; // the real totem particle: strong slow-down, falls
 			case FIREWORK -> new double[]{0.91, 0.01};
 			case EXPLOSION -> new double[]{0.0, 0.0};
 			case POOF -> new double[]{0.9, -0.004}; // rises
+			case SHARD -> new double[]{0.96, 0.03};   // falls like the real shards (gravity)
+			case SMOKE -> new double[]{0.96, -0.006}; // drifts up
+			case EMBER -> new double[]{0.98, 0.03};   // pops up, then falls
 		};
 	}
 
@@ -216,10 +261,13 @@ public final class PreviewPanel {
 			case CRIT -> 10 + random.nextInt(6);
 			case END_ROD -> 28 + random.nextInt(20);
 			case PORTAL -> 20 + random.nextInt(10);
-			case TOTEM -> 30 + random.nextInt(22);
+			case TOTEM -> 60 + random.nextInt(12); // as long as the real ones
 			case FIREWORK -> 22 + random.nextInt(16);
 			case EXPLOSION -> 10;
 			case POOF -> 14 + random.nextInt(6);
+			case SHARD -> 30 + random.nextInt(20);
+			case SMOKE -> 30 + random.nextInt(16);
+			case EMBER -> 16 + random.nextInt(14);
 		};
 	}
 
@@ -232,6 +280,9 @@ public final class PreviewPanel {
 			case TOTEM -> 0.2F;
 			case EXPLOSION -> 2.2F;
 			case POOF -> 0.35F;
+			case SHARD -> 0.22F;
+			case SMOKE -> 0.45F;
+			case EMBER -> 0.12F;
 		};
 	}
 
@@ -245,6 +296,9 @@ public final class PreviewPanel {
 			case FIREWORK -> "spark_" + (7 - frame8);
 			case CRIT -> "critical_hit";
 			case EXPLOSION -> "explosion_" + Math.min(15, (int) (age * 16));
+			case SHARD -> "generic_" + (7 - frame8);
+			case SMOKE -> "big_smoke_" + Math.min(11, (int) (age * 12));
+			case EMBER -> "lava";
 		};
 	}
 
@@ -259,9 +313,13 @@ public final class PreviewPanel {
 			case CRIT -> 0xFFF4D8;
 			case END_ROD, FIREWORK -> 0xFFFFFF;
 			case PORTAL -> 0xB060FF;
-			case TOTEM -> new int[]{0x8BE04A, 0xE6E24A, 0x55C846}[random.nextInt(3)];
+			case TOTEM -> settings.colorMode != ColorMode.AUTO ? EffectColor.pick(settings, random) // your colour
+					: new int[]{0x8BE04A, 0xE6E24A, 0x55C846}[random.nextInt(3)];
 			case EXPLOSION -> 0xE6E6E6;
 			case POOF -> 0xE4E4E4;
+			case SHARD -> EffectColor.pick(settings, random);
+			case SMOKE -> 0x404040 + 0x101010 * random.nextInt(4);
+			case EMBER -> 0xFFFFFF; // the lava sprite has its own colour
 		};
 	}
 

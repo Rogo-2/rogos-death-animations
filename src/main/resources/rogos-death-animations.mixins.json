@@ -17,9 +17,12 @@
 		"LocalPlayerMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
+		"ParticleAccessor",
 		"ParticleMixin",
 		"VanillaDeathScreenMixin",
 		"PreviewTimeMixin",
+		"PreviewWeatherMixin",
+		"WidgetCursorMixin",
 		"ScreenFadeMixin",
 		"ScreenSwapMixin"
 	],

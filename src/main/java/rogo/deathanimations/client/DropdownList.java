@@ -2,7 +2,6 @@ package rogo.deathanimations.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -74,11 +73,47 @@ public class DropdownList extends AbstractWidget {
 			if (col > 0 && row == 0) g.fill(rx, y + 1, rx + 1, y + h - 1, 0xFF404040); // line between columns
 			if (i == 0 && labels.size() > 1) g.fill(rx + 3, ry + ROW, rx + rw - 3, ry + ROW + 1, 0xFF808080); // line under the first choice
 		}
-		// hover box for the row under the mouse
+		// hover box for the row under the mouse: drawn right next to that row (a normal hover box went under the whole list)
 		if (hover != lastHover) {
 			lastHover = hover;
-			setTooltip(tips != null && hover >= 0 ? Tooltip.create(Component.literal(tips.get(hover))) : null);
+			hoverSince = System.nanoTime();
 		}
+		if (tips != null && hover >= 0 && System.nanoTime() - hoverSince >= 500_000_000L) {
+			int col = hover / rows, row = hover % rows;
+			int rowLeft = x + col * colW, rowY = y + 2 + row * ROW;
+			drawHoverBox(g, font, tips.get(hover), x + w, rowLeft + 6 + font.width(labels.get(hover)), rowY);
+		}
+	}
+
+	private long hoverSince = 0L;
+
+	/** A box that looks like Minecraft's hover box, to the right of the list (or to the left if there's no room). */
+	private void drawHoverBox(Gfx g, net.minecraft.client.gui.Font font, String text, int listRight, int nameEnd, int rowY) {
+		java.util.List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+		for (String part : text.split("\n")) lines.addAll(font.split(Component.literal(part), 170));
+		int boxW = 0;
+		for (var line : lines) boxW = Math.max(boxW, font.width(line));
+		int boxH = lines.size() * 10 - 2;
+		int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+		int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+		// inside the list, on its empty right side; outside it only if the list is too narrow
+		int bx = listRight - boxW - 8;
+		int by = Math.max(getY() + 5, Math.min(rowY + 1, getY() + getHeight() - boxH - 5));
+		if (bx < nameEnd + 24) {
+			bx = Math.min(listRight + 8, screenW - boxW - 4);
+			by = Math.max(4, Math.min(rowY + 1, screenH - boxH - 4));
+		}
+		// a thin line from the end of the name to the box, so you can see which choice it's about
+		int lineY = rowY + ROW / 2;
+		if (bx - 4 > nameEnd + 8) g.fill(nameEnd + 4, lineY, bx - 4, lineY + 1, 0xFF8060C0);
+		g.fill(bx - 3, by - 4, bx + boxW + 3, by + boxH + 4, 0xF0100010);         // dark purple inside
+		g.fill(bx - 4, by - 3, bx - 3, by + boxH + 3, 0xF0100010);
+		g.fill(bx + boxW + 3, by - 3, bx + boxW + 4, by + boxH + 3, 0xF0100010);
+		g.gradient(bx - 3, by - 3, bx - 2, by + boxH + 3, 0x505000FF, 0x5028007F); // purple frame
+		g.gradient(bx + boxW + 2, by - 3, bx + boxW + 3, by + boxH + 3, 0x505000FF, 0x5028007F);
+		g.fill(bx - 3, by - 3, bx + boxW + 3, by - 2, 0x505000FF);
+		g.fill(bx - 3, by + boxH + 2, bx + boxW + 3, by + boxH + 3, 0x5028007F);
+		for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), bx, by + i * 10, 0xFFFFFFFF);
 	}
 
 	//? if >=26.1 {

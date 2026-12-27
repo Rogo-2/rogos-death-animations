@@ -42,10 +42,21 @@ public abstract class HudMixin {
 	private void rda$crosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (rogo.deathanimations.client.WorldPreview.hidesCrosshair()) ci.cancel();
 	}
+
+	// no chat over the shot while a preview plays
+	@Inject(method = "extractChat", at = @At("HEAD"), cancellable = true)
+	private void rda$chat(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (rogo.deathanimations.client.WorldPreview.hidesChat()) ci.cancel();
+	}
 	//?} else {
 	/*@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
 	private void rda$crosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
 		if (rogo.deathanimations.client.WorldPreview.hidesCrosshair()) ci.cancel();
+	}
+
+	@Inject(method = "renderChat", at = @At("HEAD"), cancellable = true)
+	private void rda$chat(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+		if (rogo.deathanimations.client.WorldPreview.hidesChat()) ci.cancel();
 	}
 	*///?}
 

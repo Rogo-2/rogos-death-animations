@@ -12,10 +12,19 @@ import java.util.List;
  */
 public final class EffectRecipe {
 	/** DUST = particles in the chosen colour, SPARK = a lighter shade of the chosen colour */
-	public enum Kind {DUST, SPARK, CRIT, END_ROD, PORTAL, TOTEM, FIREWORK, EXPLOSION, POOF}
+	public enum Kind {DUST, SPARK, CRIT, END_ROD, PORTAL, TOTEM, FIREWORK, EXPLOSION, POOF,
+		/** coloured bits that fall down with gravity (crystal shards) */ SHARD,
+		/** big grey smoke that drifts up */ SMOKE,
+		/** glowing bits that pop up and fall (blast debris) */ EMBER}
 
 	/** A burst of particles flying out in every direction. Speed in blocks per tick, size 1 = normal. */
-	public record Burst(Kind kind, int count, double speed, float size) {
+	/**
+	 * One group of particles. time = how fast it plays: 2 = the same burst (same distance) in half the time.
+	 */
+	public record Burst(Kind kind, int count, double speed, float size, double time) {
+		public Burst(Kind kind, int count, double speed, float size) {
+			this(kind, count, speed, size, 1.0);
+		}
 	}
 
 	public record Sound(SoundEvent event, float volume, float pitch) {
@@ -37,24 +46,29 @@ public final class EffectRecipe {
 		List<Sound> sounds = new ArrayList<>();
 		switch (s.style) {
 			case EXPLODE -> {
-				bursts.add(new Burst(Kind.EXPLOSION, 1, 0, 1F));
-				bursts.add(new Burst(Kind.DUST, 45, 0.35, 1.6F));
-				bursts.add(new Burst(Kind.CRIT, 15, 0.5, 1F));
-				sounds.add(new Sound(SoundEvents.GENERIC_EXPLODE.value(), 0.6F, 1.3F));
+				// a real blast: a puff, smoke going up, glowing debris popping out and falling, and fiery bits
+				// (still looks like a blast for people who turned explosion particles off)
+				bursts.add(new Burst(Kind.EXPLOSION, 1, 0, 1.2F));
+				bursts.add(new Burst(Kind.SMOKE, 16, 0.08, 1F));
+				bursts.add(new Burst(Kind.EMBER, 10, 0, 1F));
+				bursts.add(new Burst(Kind.DUST, 25, 0.3, 1.4F));
+				sounds.add(new Sound(SoundEvents.GENERIC_EXPLODE.value(), 0.7F, 1.0F));
 			}
 			case CRYSTAL_SHATTER -> {
-				// every particle follows the colour setting: the main colour plus lighter sparks
-				bursts.add(new Burst(Kind.DUST, 55, 0.3, 2.0F));
-				bursts.add(new Burst(Kind.SPARK, 30, 0.38, 1.4F));
-				sounds.add(new Sound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 0.6F));
-				sounds.add(new Sound(SoundEvents.FIREWORK_ROCKET_BLAST, 0.8F, 0.8F));
+				// breaking glass: shards fly out and fall down, a few sparkles stay in the air (no explosion particles)
+				bursts.add(new Burst(Kind.SHARD, 40, 0.35, 1.6F));
+				bursts.add(new Burst(Kind.SPARK, 15, 0.3, 1.2F));
+				bursts.add(new Burst(Kind.END_ROD, 8, 0.12, 1F));
+				sounds.add(new Sound(SoundList.event("minecraft:block.glass.break"), 0.9F, 1.2F));
+				sounds.add(new Sound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 0.8F));
 			}
 			case TOTEM_BURST -> {
-				// no totem sound on purpose: in PvP that sound means "someone popped a totem"
 				bursts.add(new Burst(Kind.TOTEM, 70, 0.5, 1F));
-				sounds.add(new Sound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 1.5F));
+				sounds.add(new Sound(SoundEvents.TOTEM_USE, 0.8F, 1.0F)); // the totem pop (pick another sound if you don't want it)
 			}
 			case LAUNCH -> sounds.add(new Sound(SoundEvents.FIREWORK_ROCKET_LAUNCH, 1.0F, 1.0F));
+			case FREEZE -> sounds.add(new Sound(SoundEvents.PLAYER_HURT_FREEZE, 0.6F, 1.2F)); // freezing up (the crack comes when it breaks)
+			case FADE -> sounds.add(new Sound(SoundEvents.BEACON_DEACTIVATE, 0.7F, fadePitch(s))); // a soft "power off", slower when the fade is longer
 			default -> {
 			}
 		}
@@ -76,10 +90,36 @@ public final class EffectRecipe {
 							: List.of()), s);
 		}
 		if (s.style.poofAtEnd) {
-			// the vanilla poof cloud, not affected by the sliders
-			return new Effect(List.of(new Burst(Kind.POOF, 20, 0.08, 1F)), List.of());
+			// the vanilla poof cloud, not affected by the sliders; Freeze also cracks like ice when it breaks
+			List<Sound> sounds = new ArrayList<>();
+			if (s.style == DeathStyle.FREEZE && s.soundMode == SoundMode.DEFAULT) {
+				double volume = s.soundVolume / 100.0 * ModConfig.get().masterVolume / 100.0;
+				sounds.add(new Sound(SoundList.event("minecraft:block.glass.break"), (float) (0.7 * volume), 1.5F));
+			}
+			return new Effect(List.of(new Burst(Kind.POOF, 20, 0.08, 1F)), sounds);
 		}
 		return Effect.EMPTY;
+	}
+
+	/** Extra ticks a preview waits when Speed is low, so slow particles can finish (land) before it ends. */
+	public static int slowParticleExtra(ModConfig.TargetSettings s) {
+		if (!s.style.hasParticles) return 0;
+		double k = Math.max(0.2, s.particleSpeed / 100.0);
+		return k >= 1 ? 0 : (int) Math.ceil(25 / k - 25); // time for slow particles to land and lie there a second
+	}
+
+	/** Fade away's sound gets lower and slower the longer the fade is (1.3 at 1 second, 0.65 at 2 seconds, never under 0.6). */
+	private static float fadePitch(ModConfig.TargetSettings s) {
+		return (float) Math.max(0.6, Math.min(2.0, 1.3 * 20.0 / Math.max(1, s.durationTicks)));
+	}
+
+	/**
+	 * Minecraft can't play one sound louder than 100%, so a louder volume plays the same sound
+	 * a few times at once (each one 100% or less). Returns the volume per copy and how many copies.
+	 */
+	public static float[] loudness(float volume) {
+		int copies = Math.max(1, Math.min(4, (int) Math.ceil(volume - 0.001)));
+		return new float[]{volume / copies, copies};
 	}
 
 	/** How far Launch has lifted the body (speeds up over time). */
@@ -97,8 +137,8 @@ public final class EffectRecipe {
 		for (Burst b : effect.bursts()) {
 			int count = b.kind() == Kind.EXPLOSION ? (amount > 0 ? 1 : 0) : (int) Math.round(b.count() * amount);
 			if (count <= 0) continue;
-			// bigger effect = bigger particles that also spread further
-			bursts.add(new Burst(b.kind(), count, b.speed() * speed * Math.sqrt(size), (float) (b.size() * size)));
+			// Size = bigger particles that also spread a bit further; Speed = the same burst played faster or slower
+			bursts.add(new Burst(b.kind(), count, b.speed() * Math.sqrt(size), (float) (b.size() * size), Math.max(0.2, speed)));
 		}
 		List<Sound> sounds = new ArrayList<>();
 		for (Sound snd : effect.sounds()) {

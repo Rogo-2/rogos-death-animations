@@ -15,7 +15,7 @@ public final class EffectColor {
 			case AUTO -> switch (settings.style) {
 				case CRYSTAL_SHATTER -> random.nextBoolean() ? 0xB040FF : 0xFF60D0;
 				case LAUNCH -> random.nextBoolean() ? 0xFFD02A : 0xFF8A1E;
-				default -> random.nextBoolean() ? 0xB01010 : 0x701010; // Explode: dark red bits
+				default -> new int[]{0xFF7A1A, 0xFFC43A, 0x8A1A10}[random.nextInt(3)]; // Explode: fire orange, yellow, dark red
 			};
 		};
 	}

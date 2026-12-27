@@ -23,7 +23,7 @@ public final class PreviewDeathScreen {
 	public static void draw(Gfx g, int w, int h) {
 		ModConfig.OwnDeathSettings o = WorldPreview.previewCameraSettings();
 		if (o == null || !WorldPreview.inPreviewDeath()) return;
-		if (o.customScreen && o.autoRespawnMode == AutoRespawnMode.ON) return; // auto respawn: no buttons, it fades
+		if (WorldPreview.previewAutoRespawn()) return; // auto respawn: no buttons, it fades
 		Minecraft mc = Minecraft.getInstance();
 		var font = mc.font;
 		int since = WorldPreview.ticksSinceDeath(), until = WorldPreview.ticksUntilRespawn();
@@ -62,9 +62,13 @@ public final class PreviewDeathScreen {
 
 	/** Small note at the top while the effect of My own death plays on the stage. */
 	public static void drawEffectNote(Gfx g, int w) {
-		if (!WorldPreview.showsEffectNote()) return;
 		var font = Minecraft.getInstance().font;
-		g.centeredText(font, Component.literal("Only the effect, seen from the side."), w / 2, 8, 0xFFE0E0E0);
-		g.centeredText(font, Component.literal("Camera, Screen and Respawn show your whole death."), w / 2, 19, 0xFFA0A0A0);
+		int y = 8;
+		if (WorldPreview.showsEffectNote()) {
+			g.centeredText(font, Component.literal("Only the effect, seen from the side."), w / 2, y, 0xFFE0E0E0);
+			g.centeredText(font, Component.literal("Camera, Screen and Respawn show your whole death."), w / 2, y + 11, 0xFFA0A0A0);
+			y += 24;
+		}
+		if (WorldPreview.showsEscHint()) g.centeredText(font, Component.literal("Press Esc to exit"), w / 2, y, 0xFFA0A0A0);
 	}
 }

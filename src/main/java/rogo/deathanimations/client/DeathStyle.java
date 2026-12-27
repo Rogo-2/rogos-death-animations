@@ -5,13 +5,13 @@ public enum DeathStyle {
 	//            label            hidesBody upright poofAtEnd particles colour sound
 	VANILLA("Vanilla", false, false, true, false, false, false),
 	NONE("None", true, false, false, false, false, false),
-	FREEZE("Freeze", false, true, true, false, false, false),
-	FADE("Fade out", false, true, false, false, false, false),
+	FREEZE("Freeze", false, true, true, false, false, true),
+	FADE("Fade away", false, true, false, false, false, true),
 	EXPLODE("Explode", true, false, false, true, true, true),
 	LAUNCH("Launch", false, true, false, true, true, true),
-	LIGHTNING("Lightning", false, false, true, false, false, false),
+	LIGHTNING("Lightning", false, false, true, false, false, true),
 	CRYSTAL_SHATTER("Crystal Shatter", true, false, false, true, true, true),
-	TOTEM_BURST("Totem Burst", false, false, true, true, false, true);
+	TOTEM_BURST("Totem Burst", false, false, true, true, true, true);
 
 	public final String label;
 	/** the body disappears the moment the death starts */
@@ -43,13 +43,13 @@ public enum DeathStyle {
 		return switch (this) {
 			case VANILLA -> "Minecraft's normal death: falls over, then a white poof.";
 			case NONE -> "Gone instantly: no falling over, no poof.";
-			case FREEZE -> "The body freezes standing, then the poof.";
+			case FREEZE -> "The body freezes up, then cracks like ice and poofs.";
 			case FADE -> "The body stays upright and fades away.";
-			case EXPLODE -> "The body bursts into particles with a bang.";
+			case EXPLODE -> "A blast: a bang, smoke going up and fiery bits flying out.";
 			case LAUNCH -> "The body shoots up into the sky with a firework.";
 			case LIGHTNING -> "Lightning strikes the body (only on your screen).";
-			case CRYSTAL_SHATTER -> "The body shatters like an end crystal, in your colour.";
-			case TOTEM_BURST -> "A burst of totem particles, like popping a totem.";
+			case CRYSTAL_SHATTER -> "The body breaks like glass: shards fly out and fall, in your colour.";
+			case TOTEM_BURST -> "A totem pop: the sound and the particles (in your colour if you pick one).";
 		};
 	}
 }

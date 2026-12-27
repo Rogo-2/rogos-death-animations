@@ -5,6 +5,8 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -25,6 +27,31 @@ public abstract class ClientLevelMixin {
 			at = @At("HEAD"), cancellable = true)
 	private void rda$muteDeathSound(double x, double y, double z, SoundEvent sound, SoundSource source,
 									float volume, float pitch, boolean distanceDelay, long seed, CallbackInfo ci) {
-		if (DeathSounds.shouldMute((ClientLevel) (Object) this, x, y, z, sound)) ci.cancel();
+		if (rda$replaying) return;
+		ClientLevel level = (ClientLevel) (Object) this;
+		if (DeathSounds.shouldMute(level, x, y, z, sound)) {
+			ci.cancel();
+			return;
+		}
+		// Minecraft's death sound plays: at the tab's volume (and the Master volume)
+		float factor = DeathSounds.vanillaVolume(level, x, y, z, sound);
+		if (factor >= 0F && factor != 1F) {
+			ci.cancel();
+			if (factor <= 0F) return;
+			rda$replaying = true;
+			try {
+				this.playSound(x, y, z, sound, source, volume * factor, pitch, distanceDelay, seed);
+			} finally {
+				rda$replaying = false;
+			}
+		}
+	}
+
+	@Unique
+	private static boolean rda$replaying = false;
+
+	@Shadow
+	private void playSound(double x, double y, double z, SoundEvent sound, SoundSource source,
+						   float volume, float pitch, boolean distanceDelay, long seed) {
 	}
 }

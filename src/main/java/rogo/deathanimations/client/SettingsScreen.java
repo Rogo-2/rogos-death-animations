@@ -39,7 +39,7 @@ public class SettingsScreen extends Screen {
 	private static final int MARGIN = 10;
 
 	private enum SoundCategory {
-		SUGGESTED("Suggested"), EXTRA("Extra"), ALL("Minecraft"), OWN("Custom sounds"), FAVORITES("Favorites");
+		SUGGESTED("Suggested"), EXTRA("Mod sounds"), ALL("Minecraft"), OWN("Custom sounds"), FAVORITES("Favorites");
 		final String label;
 
 		SoundCategory(String label) {
@@ -155,6 +155,7 @@ public class SettingsScreen extends Screen {
 		swatchY = -1;
 		stageArrowX = -1;
 		hoverNoteY = -1;
+		resetWarningX = -1;
 		addTabs();
 		if (tab == null) initGeneral();
 		else if (pickingSound) initSoundList(tab);
@@ -162,6 +163,9 @@ public class SettingsScreen extends Screen {
 		addBottomButtons();
 		if (!pendingHoverBoxes) {
 			for (var child : this.children()) if (child instanceof AbstractWidget w) w.setTooltip(null);
+		} else if (openDropdown != null) {
+			// an open dropdown covers the settings behind it: only its own rows show hover boxes
+			for (var child : this.children()) if (child instanceof AbstractWidget w && w != dropdownList) w.setTooltip(null);
 		}
 		// the page got shorter (colour box closed): don't stay scrolled past the end
 		if (panelScroll > maxScroll()) setPanelScroll(maxScroll());
@@ -273,6 +277,14 @@ public class SettingsScreen extends Screen {
 		}));
 	}
 
+	/** True for a setting that sits behind the open dropdown, right under the mouse (it shouldn't change the cursor). */
+	public static boolean coveredByDropdown(AbstractWidget widget) {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (!(Screens.current() instanceof SettingsScreen s) || s.openDropdown == null || s.dropdownList == null || widget == s.dropdownList) return false;
+		double mx = mc.mouseHandler.getScaledXPos(mc.getWindow()), my = mc.mouseHandler.getScaledYPos(mc.getWindow());
+		return s.dropdownList.isMouseOver(mx, my);
+	}
+
 	/** While a dropdown is open, clicks go to its choices first; a click anywhere else closes it. */
 	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
@@ -347,7 +359,7 @@ public class SettingsScreen extends Screen {
 		AbstractWidget volume = this.addRenderableWidget(new ValueSlider(x1, y, col, 20, "Master volume", 0, 200, 10,
 				v -> v == 0 ? "Off" : v + "%", () -> pendingMasterVolume, v -> pendingMasterVolume = v, () -> {
 		}));
-		volume.setTooltip(tip("Volume of every sound the mod plays, on top of each tab's own volume."));
+		volume.setTooltip(tip("Volume of every sound the mod plays, on top of each tab's own volume.\nOnly for this mod: Minecraft's own volume settings still count too."));
 		CycleButton<ShowIn> showIn = this.addRenderableWidget(CycleButton.builder((ShowIn v) -> Component.literal(v.label), pendingShowIn)
 				.withValues(ShowIn.values())
 				.create(x2, y, col, 20, Component.literal("Works in"), (button, value) -> pendingShowIn = value));
@@ -366,8 +378,8 @@ public class SettingsScreen extends Screen {
 		reset.setTooltip(tip("Puts every setting of the mod back to default. You have to type confirm first."));
 		y += ROW;
 
-		// ---- Tutorial: Rogo's videos, and the hover boxes
-		y = homeSection("Tutorial", y);
+		// ---- Help: Rogo's videos, and the hover boxes
+		y = homeSection("Help", y);
 		Button showcase = this.addRenderableWidget(Button.builder(Component.literal(ModLinks.SHOWCASE.isEmpty() ? "Showcase (soon)" : "Watch the showcase"),
 				link(ModLinks.SHOWCASE)).bounds(x1, y, col, 20).build());
 		showcase.setTooltip(tip(ModLinks.SHOWCASE.isEmpty() ? "A quick video of everything the mod can do. Coming soon."
@@ -389,13 +401,21 @@ public class SettingsScreen extends Screen {
 				}));
 		y += ROW;
 
-		// ---- About: what the mod is, and where to look when you're stuck
+		// ---- About: what the mod is, where to look when you're stuck, and Rogo's other mods
 		y = homeSection("About", y);
 		homeInfoY = y;
+		if (!ModLinks.OTHER_MODS.isEmpty()) {
+			int aboutHeight = aboutLines(2 * col + 4).size() * 10;
+			var linkScreen = this;
+			TextLink more = this.addRenderableWidget(new TextLink(x1, y + aboutHeight + 2, Component.literal("Check out my other mods"),
+					() -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(linkScreen, java.net.URI.create(ModLinks.OTHER_MODS))));
+			more.setTooltip(tip("Rogo's other mods on CurseForge (opens your browser)."));
+		}
 	}
 
 	private int homeInfoY = -1;
 	private int tutorialButtonY = -1;
+	private int aboutTutorialLine = 0;
 
 	/** The About text on Home, wrapped to the width. */
 	private List<net.minecraft.util.FormattedCharSequence> aboutLines(int width) {
@@ -404,8 +424,15 @@ public class SettingsScreen extends Screen {
 				"Changes how deaths look: your kills, other players' deaths, mobs, and your own death. "
 						+ "Each tab has its own style, colours, sound and preview.",
 				"Everything is only on your screen. Visual only, safe for PvP.",
-				"Stuck, or not sure what something does? Watch the tutorial above."};
-		for (String part : parts) lines.addAll(this.font.split(Component.literal(part), width));
+				"Master volume is only for this mod. Minecraft's own volume settings still count on top of it.",
+				"Remember to click Done to save your changes.",
+				"Stuck, or not sure what something does? Watch the tutorial above.",
+				"Found a bug or have an idea? Message Rogo_2 on Discord.",
+				"Made by Rogo · version " + ModLinks.VERSION};
+		for (int i = 0; i < parts.length; i++) {
+			lines.addAll(this.font.split(Component.literal(parts[i]), width));
+			if (parts[i].contains("tutorial above")) aboutTutorialLine = lines.size() - 1; // the red line to the Tutorial button starts after this one
+		}
 		return lines;
 	}
 	private int hoverNoteX = -1, hoverNoteY = -1;
@@ -515,8 +542,7 @@ public class SettingsScreen extends Screen {
 		CycleButton<Boolean> motion = panel(CycleButton.builder(
 						(Boolean inPlace) -> Component.literal(inPlace ? "Stop in place" : "Keep moving"), s.stopInPlace)
 				.withValues(true, false)
-				.displayOnlyValue()
-				.create(x, y, half, 20, Component.literal("Motion"), (button, value) -> {
+				.create(x, y, half, 20, Component.literal("Body"), (button, value) -> {
 					s.stopInPlace = value;
 					changed.run();
 				}));
@@ -625,7 +651,7 @@ public class SettingsScreen extends Screen {
 					changed.run();
 					this.rebuildWidgets(); // shows or hides the "your sound" button
 				}));
-		soundMode.setTooltip(tip("Default: the style's own sound.\nVanilla: Minecraft's death sound.\nCustom: pick any sound.\nOff: silent."));
+		soundMode.setTooltip(tip("Style's sound: the style's own sound.\nVanilla: Minecraft's death sound.\nCustom: pick any sound.\nOff: silent."));
 		ValueSlider volume = panel(new ValueSlider(x2, y, half, 20, "Volume", 0, 200, 10,
 				v -> v == 0 ? "Off" : v + "%", () -> s.soundVolume, v -> s.soundVolume = v, () -> {
 		}));
@@ -642,7 +668,7 @@ public class SettingsScreen extends Screen {
 			contentBottom = Math.max(contentBottom, soundHintY + 10 + panelScroll);
 		}
 		volume.setTooltip(tip("Volume of this tab's sound (Master volume on Home counts too)."));
-		volume.active = (style.hasSound && s.soundMode == SoundMode.DEFAULT) || s.soundMode == SoundMode.CUSTOM;
+		volume.active = s.soundMode != SoundMode.OFF; // also Minecraft's own death sound (Vanilla, or a style without its own sound)
 	}
 
 	// ------------------------------------------------------------ my own death: camera & screen
@@ -653,7 +679,7 @@ public class SettingsScreen extends Screen {
 	private static final String[] STEP_ABOUT = {
 			"What happens to your body when you die: the effect, its colour and its sound.",
 			"What your camera does while you're dead.",
-			"What you see while you're dead: the death screen, screen effects and big text.",
+			"What you see while you're dead: the death screen, screen effects and death text.",
 			"How you come back: auto respawn and the camera flying back into your eyes."};
 	private int timelineLineY = -1, timelineArrowY = -1, ownDeathAboutY = -1, aboutLineY = -1;
 	private final List<Integer> timelineArrows = new ArrayList<>();
@@ -696,7 +722,7 @@ public class SettingsScreen extends Screen {
 		CycleButton<Boolean> screenButton = panel(CycleButton.builder(
 						(Boolean custom) -> Component.literal(custom ? "Cinematic" : "Vanilla"), o.customScreen)
 				.withValues(true, false)
-				.create(x, y, half, 20, Component.literal("Screen"), (button, value) -> {
+				.create(x, y, half, 20, Component.literal("Death screen"), (button, value) -> {
 					o.customScreen = value;
 					this.rebuildWidgets();
 				}));
@@ -744,8 +770,8 @@ public class SettingsScreen extends Screen {
 		fadeOut.active = o.autoRespawnMode != AutoRespawnMode.OFF && o.customScreen;
 		y += ROW;
 
-		// ---- Big text
-		y = section("Big text", y, true);
+		// ---- Death text
+		y = section("Death text", y, true);
 		java.util.List<String> choices = new java.util.ArrayList<>();
 		choices.add(TEXT_OFF);
 		choices.addAll(java.util.List.of(TEXT_PRESETS));
@@ -754,7 +780,7 @@ public class SettingsScreen extends Screen {
 				: java.util.List.of(TEXT_PRESETS).contains(o.deathText) ? o.deathText : TEXT_CUSTOM;
 		CycleButton<String> text = panel(CycleButton.builder((String c) -> Component.literal(c), current)
 				.withValues(choices)
-				.create(x, y, w, 20, Component.literal("Big text"), (button, value) -> {
+				.create(x, y, w, 20, Component.literal("Death text"), (button, value) -> {
 					if (value.equals(TEXT_OFF)) o.deathText = "";
 					else if (value.equals(TEXT_CUSTOM)) o.deathText = customTextMemory.isBlank() ? "YOUR TEXT" : customTextMemory;
 					else o.deathText = value;
@@ -790,7 +816,7 @@ public class SettingsScreen extends Screen {
 		shows.setTooltip(tip("How long after you die the text shows up."));
 		CycleButton<KillerInfo> killer = panel(CycleButton.builder((KillerInfo k) -> Component.literal(k.label), o.killerInfo)
 				.withValues(KillerInfo.values())
-				.create(x2, y, half, 20, Component.literal("Killer"), (button, value) -> o.killerInfo = value));
+				.create(x2, y, half, 20, Component.literal("Killer info"), (button, value) -> o.killerInfo = value));
 		killer.setTooltip(tip(o.customScreen ? "Shows who killed you under the text, or what did (Gravity, Lava...)."
 				: "Needs the Cinematic death screen."));
 		anim.active = size.active = shows.active = textOn;
@@ -919,7 +945,7 @@ public class SettingsScreen extends Screen {
 		String[] lines = switch (ownDeathPage) {
 			case 1 -> new String[]{"While you're dead, everything around you freezes in place."};
 			case 2 -> new String[]{o.customScreen ? "Killer info shows who killed you, or what (Gravity, Lava...). In the preview it shows you."
-					: "!Big text and killer info need the Cinematic death screen."};
+					: "!Death text and killer info need the Cinematic death screen."};
 			case 3 -> new String[]{switch (o.autoRespawnMode) {
 				case ON -> o.customScreen ? "Fades to black and respawns you by itself." : "Auto respawn On needs the Cinematic death screen.";
 				case OFF -> "Always shows the death screen, even where respawn is instant.";
@@ -1148,30 +1174,42 @@ public class SettingsScreen extends Screen {
 					button -> Screens.open(new StageSettingsScreen(this, pendingHoverBoxes))).bounds(bx + 2 * bw + gap + arrowGap, y, bw, 20).build());
 			stage.setTooltip(tip("How Preview on stage is filmed: angle, distance, time of day..."));
 			int rw = 110, rx = left() + (2 * half() + 4 - rw) / 2, ry = this.height - 52;
-			Button resetTab = this.addRenderableWidget(Button.builder(Component.literal(confirmingReset ? "Are you sure?" : "Reset tab"), button -> {
+			int yesX = 0, noX = 0;
+			if (confirmingReset && !pickingSound) { // the question sits on the right, so the warning has room on its left
+				int right = left() + 2 * half() + 4;
+				noX = right - 34;
+				yesX = noX - 38;
+				rw = 90;
+				rx = yesX - 4 - rw;
+			}
+			String question = target == Target.MY_DEATH ? "Reset all steps?" : "Are you sure?";
+			Button resetTab = this.addRenderableWidget(Button.builder(Component.literal(confirmingReset ? question : "Reset tab"), button -> {
 				confirmingReset = true;
 				this.rebuildWidgets();
 			}).bounds(rx, ry, rw, 20).build());
-			resetTab.setTooltip(tip(target == Target.MY_DEATH && ownDeathPage != 0
-					? "Puts the camera, screen and text pages back to default." : "Puts this tab back to default."));
+			resetTab.setTooltip(tip(target == Target.MY_DEATH
+					? "Puts every step of My own death back to default: Effect, Camera, Screen and Respawn." : "Puts this tab back to default."));
 			resetTab.active = !confirmingReset;
 			setVisible(resetTab, !pickingSound);
+			resetWarningX = confirmingReset && !pickingSound ? rx - 4 : -1;
+			resetWarningY = ry + 1;
+			resetWarningAll = target == Target.MY_DEATH;
 			if (confirmingReset && !pickingSound) {
 				this.addRenderableWidget(Button.builder(Component.literal("Yes").withStyle(ChatFormatting.RED), button -> {
 					confirmingReset = false;
 					lastPreset = null;
-					if (target == Target.MY_DEATH && ownDeathPage != 0) pendingOwnDeath = new ModConfig.OwnDeathSettings();
-					else copyInto(ModConfig.defaultFor(target), pending.get(target));
+					if (target == Target.MY_DEATH) pendingOwnDeath = new ModConfig.OwnDeathSettings(); // every step...
+					copyInto(ModConfig.defaultFor(target), pending.get(target));                        // ...and the effect
 					previews.get(target).restart(false);
 					this.rebuildWidgets();
-				}).bounds(rx + rw + 4, ry, 36, 20).build());
+				}).bounds(yesX, ry, 34, 20).build());
 				this.addRenderableWidget(Button.builder(Component.literal("No"), button -> {
 					confirmingReset = false;
 					this.rebuildWidgets();
-				}).bounds(rx + rw + 44, ry, 36, 20).build());
+				}).bounds(noX, ry, 34, 20).build());
 			}
-			resetTab.setTooltip(tip(target == Target.MY_DEATH && ownDeathPage != 0
-					? "Puts the camera, screen and text pages back to default." : "Puts this tab back to default."));
+			resetTab.setTooltip(tip(target == Target.MY_DEATH
+					? "Puts every step of My own death back to default: Effect, Camera, Screen and Respawn." : "Puts this tab back to default."));
 			// zoom: small, in the bottom right corner of the preview box
 			int zw = 90;
 			ValueSlider zoom = this.addRenderableWidget(new ValueSlider(px2 - zw - 3, previewY2() - 23, zw, 20, "Zoom", 40, 250, 10,
@@ -1184,19 +1222,8 @@ public class SettingsScreen extends Screen {
 		int y = this.height - 28;
 		int bw = tab == null ? 150 : half();
 		int x = tab == null ? this.width / 2 - bw - 3 : left();
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> {
-			ModConfig config = ModConfig.get();
-			config.enabled = pendingEnabled;
-			config.masterVolume = pendingMasterVolume;
-			config.showIn = pendingShowIn;
-			config.effectLimit = pendingEffectLimit;
-			config.hoverBoxes = pendingHoverBoxes;
-			pending.forEach((target, settings) -> config.targets.put(target, settings.copy()));
-			config.ownDeath = pendingOwnDeath.copy();
-			ModConfig.save();
-			this.onClose();
-		}).bounds(x, y, bw, 20).build());
-		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose())
+		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> saveAndClose()).bounds(x, y, bw, 20).build());
+		this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> closeWithoutAsking())
 				.bounds(x + bw + (tab == null ? 6 : 4), y, bw, 20).build());
 	}
 
@@ -1226,8 +1253,45 @@ public class SettingsScreen extends Screen {
 		return Integer.parseInt(t, 16);
 	}
 
+	/** Done: keeps every change and closes. */
+	void saveAndClose() {
+		ModConfig config = ModConfig.get();
+		config.enabled = pendingEnabled;
+		config.masterVolume = pendingMasterVolume;
+		config.showIn = pendingShowIn;
+		config.effectLimit = pendingEffectLimit;
+		config.hoverBoxes = pendingHoverBoxes;
+		pending.forEach((target, settings) -> config.targets.put(target, settings.copy()));
+		config.ownDeath = pendingOwnDeath.copy();
+		ModConfig.save();
+		closeWithoutAsking();
+	}
+
+	/** True if anything was changed since the settings opened (and Done wasn't clicked yet). */
+	private boolean hasChanges() {
+		ModConfig config = ModConfig.get();
+		if (config.enabled != pendingEnabled || config.masterVolume != pendingMasterVolume || config.showIn != pendingShowIn
+				|| config.effectLimit != pendingEffectLimit || config.hoverBoxes != pendingHoverBoxes) return true;
+		if (!ModConfig.asJson(config.ownDeath).equals(ModConfig.asJson(pendingOwnDeath))) return true;
+		for (var entry : pending.entrySet()) {
+			if (!ModConfig.asJson(config.settingsFor(entry.getKey())).equals(ModConfig.asJson(entry.getValue()))) return true;
+		}
+		return false;
+	}
+
+	/** Esc (or anything else that closes the settings): with unsaved changes it asks first. */
 	@Override
 	public void onClose() {
+		if (hasChanges()) {
+			PreviewPanel.stopListSound();
+			Screens.open(new SaveChangesScreen(this));
+			return;
+		}
+		closeWithoutAsking();
+	}
+
+	/** Closes the settings; changes that weren't saved with Done are dropped (Cancel, Don't save). */
+	void closeWithoutAsking() {
 		PreviewPanel.stopListSound();
 		ModConfig.save(); // keeps the zoom (other changes only count after Done)
 		Screens.open(this.lastScreen);
@@ -1267,6 +1331,12 @@ public class SettingsScreen extends Screen {
 	private void drawPreview(Gfx g) {
 		g.headerSeparator(0, TAB_Y + 20, this.width); // vanilla line under the tabs (they sit on it)
 		if (tab == null) return;
+		if (resetWarningX >= 0) { // what Reset tab will do, left of it, in red (also without hover boxes)
+			String[] lines = {"This resets everything", "in the \"" + tab.label + "\" tab."};
+			for (int i = 0; i < 2; i++) {
+				g.text(this.font, Component.literal(lines[i]), resetWarningX - this.font.width(lines[i]), resetWarningY - 1 + i * 10, 0xFFFF5555);
+			}
+		}
 		if (stageArrowX >= 0) g.centeredText(this.font, Component.literal("→"), stageArrowX, stageArrowY, GREY);
 		int px1 = previewX1(), py1 = TOP, px2 = left() + totalWidth(), py2 = previewY2();
 		previews.get(tab).render(g, px1, py1, px2, py2);
@@ -1311,8 +1381,8 @@ public class SettingsScreen extends Screen {
 				}
 				// a line from "...watch the tutorial above." up to the Tutorial button, ending in an arrow
 				if (!lines.isEmpty() && tutorialButtonY >= 0) {
-					int endX = x1 + this.font.width(lines.get(lines.size() - 1)) + 3;
-					int lineY = ly - 6;
+					int endX = x1 + this.font.width(lines.get(aboutTutorialLine)) + 3;
+					int lineY = homeInfoY + aboutTutorialLine * 10 + 4;
 					int sideX = x1 + 2 * col + 4 + 8;
 					int buttonY = tutorialButtonY + 10;
 					g.fill(endX, lineY, sideX + 1, lineY + 1, 0xFFFF5555);          // right, along the text
@@ -1389,6 +1459,8 @@ public class SettingsScreen extends Screen {
 	private int stageArrowX = -1, stageArrowY = -1;
 	/** Reset tab was clicked: it asks "Are you sure?" with Yes / No */
 	private boolean confirmingReset = false;
+	private int resetWarningX = -1, resetWarningY;
+	private boolean resetWarningAll;
 
 	private int reloadButtonX = -1, reloadButtonY = -1;
 

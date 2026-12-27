@@ -2,7 +2,7 @@ package rogo.deathanimations.client;
 
 /** How the big death text appears. */
 public enum TextAnimation {
-	FADE("Fade in"),
+	FADE("Fade"),
 	POP("Pop"),
 	SLAM("Slam"),
 	TYPE("Typewriter");

@@ -199,7 +199,9 @@ public final class ModConfig {
 	/** degrees per second for the Circle angle */
 	public int previewCircleSpeed = 40;
 	public boolean previewHideCrosshair = true;
+	public boolean previewHideChat = true;
 	public PreviewTime previewTime = PreviewTime.WORLD;
+	public PreviewWeather previewWeather = PreviewWeather.WORLD;
 	/** High: smooth floor (about 3,400 tiles). Low: about 900 tiles, for slower computers. */
 	public boolean previewStageHighQuality = true;
 	public OwnDeathSettings ownDeath = new OwnDeathSettings();
@@ -258,6 +260,7 @@ public final class ModConfig {
 		instance.previewDistance = clamp(instance.previewDistance, 2, 12);
 		instance.previewCircleSpeed = clamp(instance.previewCircleSpeed, 10, 120);
 		if (instance.previewTime == null) instance.previewTime = PreviewTime.WORLD;
+		if (instance.previewWeather == null) instance.previewWeather = PreviewWeather.WORLD;
 		if (instance.favoriteSounds == null) instance.favoriteSounds = new ArrayList<>();
 		if (instance.ownDeath == null) instance.ownDeath = new OwnDeathSettings();
 		instance.ownDeath.fix();
