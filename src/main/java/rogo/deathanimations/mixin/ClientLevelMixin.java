@@ -23,6 +23,12 @@ public abstract class ClientLevelMixin {
 		if (OwnDeath.freezeInsteadOfRemove(entity) || (entity != null && Corpses.shouldKeep(entity))) ci.cancel();
 	}
 
+	/** An entity comes back after you respawn: our frozen copy of it makes room. */
+	@Inject(method = "addEntity", at = @At("HEAD"))
+	private void rda$replaceFrozen(Entity entity, CallbackInfo ci) {
+		OwnDeath.replaceFrozen(entity);
+	}
+
 	@Inject(method = "playSound(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZJ)V",
 			at = @At("HEAD"), cancellable = true)
 	private void rda$muteDeathSound(double x, double y, double z, SoundEvent sound, SoundSource source,

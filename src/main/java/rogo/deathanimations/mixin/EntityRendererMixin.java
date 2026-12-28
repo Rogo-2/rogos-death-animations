@@ -18,19 +18,19 @@ import rogo.deathanimations.client.WorldPreview;
 /** Hides dying entities: right away for None, or when their duration is over. */
 @Mixin(EntityRenderer.class)
 public abstract class EntityRendererMixin {
-	//? if >=26.1 {
-	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+	//? if >=26.3 {
+	/*@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
 	private void rda$hideDead(Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTick,
 							  CallbackInfoReturnable<Boolean> cir) {
 		rda$check(entity, cir);
 	}
-	//?} else {
-	/*@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+	*///?} else {
+	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
 	private void rda$hideDead(Entity entity, Frustum frustum, double camX, double camY, double camZ,
 							  CallbackInfoReturnable<Boolean> cir) {
 		rda$check(entity, cir);
 	}
-	*///?}
+	//?}
 
 	private static void rda$check(Entity entity, CallbackInfoReturnable<Boolean> cir) {
 		if (!(entity instanceof LivingEntity living)) return;

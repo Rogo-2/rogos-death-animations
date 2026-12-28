@@ -5,10 +5,10 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import rogo.deathanimations.DeathAnimations;
 //? if >=26.1 {
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-//?} else {
-/*import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
-*///?}
+/*import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+*///?} else {
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+//?}
 
 public class DeathAnimationsClient implements ClientModInitializer {
 	/** The chat closes right after a command, so the settings open one tick later. */
@@ -35,10 +35,10 @@ public class DeathAnimationsClient implements ClientModInitializer {
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
 				//? if >=26.1 {
-				ClientCommands.literal("deathanimations")
-				//?} else {
-				/*ClientCommandManager.literal("deathanimations")
-				*///?}
+				/*ClientCommands.literal("deathanimations")
+				*///?} else {
+				ClientCommandManager.literal("deathanimations")
+				//?}
 						.executes(context -> {
 							openSettings = true;
 							return 1;

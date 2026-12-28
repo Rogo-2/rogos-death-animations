@@ -43,11 +43,11 @@ public abstract class VanillaDeathScreenMixin {
 		boolean on = rda$ticks >= ModConfig.get().ownDeath.vanillaButtonDelayTicks;
 		for (Button button : screen.rda$getExitButtons()) {
 			button.active = on;
-			//? if >=26.1 {
-			button.setVisible(on);
-			//?} else {
-			/*button.visible = on;
-			*///?}
+			//? if >=26.4 {
+			/*button.setVisible(on);
+			*///?} else {
+			button.visible = on;
+			//?}
 		}
 	}
 }

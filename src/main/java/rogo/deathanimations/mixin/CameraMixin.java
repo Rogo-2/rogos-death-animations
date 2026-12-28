@@ -9,9 +9,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rogo.deathanimations.client.DeathCamera;
 //? if <26.1 {
-/*import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.Level;
-*///?}
+import net.minecraft.world.entity.Entity;
+//?}
 
 /** Moves the camera for the death camera, after Minecraft has placed it normally. */
 @Mixin(Camera.class)
@@ -26,16 +25,23 @@ public abstract class CameraMixin {
 	protected abstract void setRotation(float yRot, float xRot);
 
 	//? if >=26.1 {
-	@Inject(method = "alignWithEntity", at = @At("TAIL"))
+	/*@Inject(method = "alignWithEntity", at = @At("TAIL"))
 	private void rda$deathCamera(float partialTick, CallbackInfo ci) {
 		rda$apply(partialTick);
 	}
-	//?} else {
+	*///?}
+	//? if >=1.21.11 <26.1 {
 	/*@Inject(method = "setup", at = @At("TAIL"))
-	private void rda$deathCamera(Level level, Entity entity, boolean detached, boolean mirrored, float partialTick, CallbackInfo ci) {
+	private void rda$deathCamera(net.minecraft.world.level.Level level, Entity entity, boolean detached, boolean mirrored, float partialTick, CallbackInfo ci) {
 		rda$apply(partialTick);
 	}
 	*///?}
+	//? if <1.21.11 {
+	@Inject(method = "setup", at = @At("TAIL"))
+	private void rda$deathCamera(net.minecraft.world.level.BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTick, CallbackInfo ci) {
+		rda$apply(partialTick);
+	}
+	//?}
 
 	private void rda$apply(float partialTick) {
 		DeathCamera.Pose pose = DeathCamera.pose(partialTick);

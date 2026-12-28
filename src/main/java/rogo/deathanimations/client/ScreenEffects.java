@@ -1,21 +1,29 @@
 package rogo.deathanimations.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
-//? if <26.1 {
-/*import rogo.deathanimations.mixin.GameRendererAccessor;
-*///?}
+import net.minecraft.resources.ResourceLocation;
+//? if <26.3 {
+import rogo.deathanimations.mixin.GameRendererAccessor;
+//?}
 
 /**
  * Screen effects while you're dead: black and white, blur (real Minecraft screen filters),
  * a red edge and a slow darkening (drawn over the screen).
  */
 public final class ScreenEffects {
-	//? if >=26.1 {
-	private static final String VERSION_TAG = "v26";
-	//?} else {
+	// which filter files to use: Minecraft changed their format a few times
+	//? if >=26.4 {
+	/*private static final String VERSION_TAG = "v26";
+	*///?}
+	//? if >=1.21.9 <26.4 {
 	/*private static final String VERSION_TAG = "v121";
 	*///?}
+	//? if >=1.21.5 <1.21.9 {
+	/*private static final String VERSION_TAG = "v1215";
+	*///?}
+	//? if <1.21.5 {
+	private static final String VERSION_TAG = "v1213";
+	//?}
 
 	private static long startNanos;
 	private static boolean wasActive = false;
@@ -36,13 +44,13 @@ public final class ScreenEffects {
 	}
 
 	/** The screen filter to use right now, or null. */
-	public static Identifier filter() {
+	public static ResourceLocation filter() {
 		ModConfig.OwnDeathSettings s = active();
 		if (s == null) return null;
 		int gray = s.grayPercent / 25 * 25, blur = s.blurPercent / 25 * 25;
 		if (gray == 0 && blur == 0) return null;
 		// one ready-made filter file per strength step (Minecraft's filters can't change strength by themselves)
-		return Identifier.fromNamespaceAndPath("rogos-death-animations", "gray" + gray + "_blur" + blur + "_" + VERSION_TAG);
+		return ResourceLocation.fromNamespaceAndPath("rogos-death-animations", "gray" + gray + "_blur" + blur + "_" + VERSION_TAG);
 	}
 
 	/** Every tick: notice when an effect starts (for fading in), and switch the filter on old versions. */
@@ -51,17 +59,17 @@ public final class ScreenEffects {
 		if (isActive && !wasActive) startNanos = System.nanoTime();
 		wasActive = isActive;
 
-		//? if <26.1 {
-		/*// 1.21.11 has one filter slot: set ours, or clear it when it's ours and not needed anymore
+		//? if <26.3 {
+		// 1.21.11 has one filter slot: set ours, or clear it when it's ours and not needed anymore
 		Minecraft mc = Minecraft.getInstance();
-		Identifier want = filter();
-		Identifier current = mc.gameRenderer.currentPostEffect();
+		ResourceLocation want = filter();
+		ResourceLocation current = mc.gameRenderer.currentPostEffect();
 		if (want != null && !want.equals(current)) {
 			((GameRendererAccessor) mc.gameRenderer).rda$setPostEffect(want);
 		} else if (want == null && current != null && current.getNamespace().equals("rogos-death-animations")) {
 			mc.gameRenderer.clearPostEffect();
 		}
-		*///?}
+		//?}
 	}
 
 	/** Red edge, dimming and the big text, drawn over the game (and over our death screen). */

@@ -400,11 +400,11 @@ public final class DeathCamera {
 	}
 
 	private static boolean isSwinging(net.minecraft.world.entity.LivingEntity entity) {
-		//? if >=26.1 {
-		return entity.isSwinging();
-		//?} else {
-		/*return entity.swinging;
-		*///?}
+		//? if >=26.3 {
+		/*return entity.isSwinging();
+		*///?} else {
+		return entity.swinging;
+		//?}
 	}
 
 	/** The death message says who killed you ("Rogo_2 was slain by Iron Golem"): find that entity nearby. */

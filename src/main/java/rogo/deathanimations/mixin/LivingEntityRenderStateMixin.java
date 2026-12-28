@@ -13,6 +13,8 @@ public class LivingEntityRenderStateMixin implements DeathRenderState {
 	private DeathStyle rda$style = DeathStyle.VANILLA;
 	@Unique
 	private float rda$progress = 0F;
+	@Unique
+	private final double[] rda$offset = new double[3];
 
 	@Override
 	public DeathStyle rda$getStyle() {
@@ -32,5 +34,17 @@ public class LivingEntityRenderStateMixin implements DeathRenderState {
 	@Override
 	public void rda$setProgress(float progress) {
 		this.rda$progress = progress;
+	}
+
+	@Override
+	public double[] rda$getOffset() {
+		return rda$offset;
+	}
+
+	@Override
+	public void rda$setOffset(double x, double y, double z) {
+		rda$offset[0] = x;
+		rda$offset[1] = y;
+		rda$offset[2] = z;
 	}
 }

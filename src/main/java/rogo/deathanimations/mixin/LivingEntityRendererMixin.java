@@ -30,6 +30,8 @@ public abstract class LivingEntityRendererMixin {
 			at = @At("TAIL"))
 	private void rda$applyDeathStyle(LivingEntity entity, LivingEntityRenderState state, float partialTick, CallbackInfo ci) {
 		DeathRenderState extra = (DeathRenderState) state;
+		extra.rda$setOffset(0, 0, 0);
+		double startX = state.x, startY = state.y, startZ = state.z;
 		ModConfig.TargetSettings settings = DeathStyles.settingsFor(entity);
 		if (settings == null) {
 			extra.rda$setStyle(DeathStyle.VANILLA);
@@ -47,7 +49,19 @@ public abstract class LivingEntityRendererMixin {
 		if (style == DeathStyle.LAUNCH) {
 			state.y += EffectRecipe.launchOffset(settings, progress); // shoots up, faster and faster
 		}
+		extra.rda$setOffset(state.x - startX, state.y - startY, state.z - startZ);
 	}
+
+	//? if <1.21.9 {
+	/* Before 1.21.9 Minecraft draws the body at the entity's real position, not the render state's, so move it here */
+	@Inject(method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+			at = @At("HEAD"))
+	private void rda$moveBody(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack pose,
+							  net.minecraft.client.renderer.MultiBufferSource buffers, int light, CallbackInfo ci) {
+		double[] offset = ((DeathRenderState) state).rda$getOffset();
+		if (offset[0] != 0 || offset[1] != 0 || offset[2] != 0) pose.translate(offset[0], offset[1], offset[2]);
+	}
+	//?}
 
 	/** Fade out: the body gets more see-through as the death goes on. */
 	@Inject(method = "getModelTint", at = @At("RETURN"), cancellable = true)

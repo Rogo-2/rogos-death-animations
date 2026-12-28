@@ -2,13 +2,15 @@ package rogo.deathanimations.client;
 
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
+//? if >=1.21.9 {
+/*import net.minecraft.client.input.MouseButtonEvent;
+*///?}
 import net.minecraft.network.chat.Component;
 //? if >=26.1 {
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-//?} else {
-/*import net.minecraft.client.gui.GuiGraphics;
-*///?}
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?} else {
+import net.minecraft.client.gui.GuiGraphics;
+//?}
 
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
@@ -38,21 +40,43 @@ public class ScrollBarWidget extends AbstractWidget {
 		return Math.max(10, getHeight() * visibleRows / Math.max(1, total.getAsInt()));
 	}
 
-	@Override
+	//? if >=1.21.9 {
+	/*@Override
 	public void onClick(MouseButtonEvent event, boolean doubleClick) {
 		dragging = true;
 		moveTo(event.y());
 	}
-
+	*///?} else {
 	@Override
+	public void onClick(double mouseX, double mouseY) {
+		dragging = true;
+		moveTo(mouseY);
+	}
+	//?}
+
+	//? if >=1.21.9 {
+	/*@Override
 	protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
 		moveTo(event.y());
 	}
-
+	*///?} else {
 	@Override
+	protected void onDrag(double mouseX, double mouseY, double dragX, double dragY) {
+		moveTo(mouseY);
+	}
+	//?}
+
+	//? if >=1.21.9 {
+	/*@Override
 	public void onRelease(MouseButtonEvent event) {
 		dragging = false;
 	}
+	*///?} else {
+	@Override
+	public void onRelease(double mouseX, double mouseY) {
+		dragging = false;
+	}
+	//?}
 
 	/** The bar's middle follows the mouse. */
 	private void moveTo(double mouseY) {
@@ -62,17 +86,24 @@ public class ScrollBarWidget extends AbstractWidget {
 		setScroll.accept((int) Math.round(Math.max(0, Math.min(1, fraction)) * maxScroll()));
 	}
 
-	//? if >=26.1 {
-	@Override
+	//? if >=26.4 {
+	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 		draw(new Gfx(graphics));
 	}
-	//?} else {
+	*///?}
+	//? if >=26.1 <26.4 {
 	/*@Override
-	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		draw(new Gfx(graphics));
 	}
 	*///?}
+	//? if <26.1 {
+	@Override
+	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		draw(new Gfx(graphics));
+	}
+	//?}
 
 	private void draw(Gfx g) {
 		if (maxScroll() <= 0) return;

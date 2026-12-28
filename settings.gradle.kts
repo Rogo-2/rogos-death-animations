@@ -19,8 +19,9 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        // More versions get added once the features are done
-        versions("1.21.11", "26.4.1")
+        // One jar per group of Minecraft versions that share the same code (see stonecutter.properties.toml)
+        // 1.21.1 later: it needs its own body system (no render states yet). Its settings stay in stonecutter.properties.toml
+        versions("1.21.3", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3", "26.4.1")
         vcsVersion = "26.4.1"
     }
 }

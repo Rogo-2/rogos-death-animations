@@ -1,0 +1,64 @@
+{
+    "targets": {
+        "swap": {}
+    },
+    "passes": [
+        {
+            "program": "minecraft:post/color_convolve",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:main"
+                }
+            ],
+            "output": "swap",
+            "uniforms": [
+                {
+                    "name": "RedMatrix",
+                    "values": [
+                        0.475,
+                        0.4425,
+                        0.0825
+                    ]
+                },
+                {
+                    "name": "GreenMatrix",
+                    "values": [
+                        0.225,
+                        0.6925,
+                        0.0825
+                    ]
+                },
+                {
+                    "name": "BlueMatrix",
+                    "values": [
+                        0.225,
+                        0.4425,
+                        0.3325
+                    ]
+                }
+            ]
+        },
+        {
+            "program": "minecraft:post/blit",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "swap"
+                }
+            ],
+            "output": "minecraft:main",
+            "uniforms": [
+                {
+                    "name": "ColorModulate",
+                    "values": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                }
+            ]
+        }
+    ]
+}

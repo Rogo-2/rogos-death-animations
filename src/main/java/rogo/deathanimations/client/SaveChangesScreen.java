@@ -4,10 +4,10 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 //? if >=26.1 {
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-//?} else {
-/*import net.minecraft.client.gui.GuiGraphics;
-*///?}
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?} else {
+import net.minecraft.client.gui.GuiGraphics;
+//?}
 
 /** Esc in the settings with unsaved changes: Save / Don't save / Go back (so nobody loses their work by accident). */
 public class SaveChangesScreen extends Screen {
@@ -34,19 +34,27 @@ public class SaveChangesScreen extends Screen {
 		Screens.open(settings); // Esc here: back to the settings, nothing lost
 	}
 
-	//? if >=26.1 {
-	@Override
+	//? if >=26.4 {
+	/*@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
 		draw(new Gfx(graphics));
 	}
-	//?} else {
+	*///?}
+	//? if >=26.1 <26.4 {
 	/*@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
+		draw(new Gfx(graphics));
+	}
+	*///?}
+	//? if <26.1 {
+	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
 		draw(new Gfx(graphics));
 	}
-	*///?}
+	//?}
 
 	private void draw(Gfx g) {
 		int cx = this.width / 2, y = this.height / 2;

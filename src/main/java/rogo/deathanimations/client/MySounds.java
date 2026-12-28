@@ -95,16 +95,28 @@ public final class MySounds {
 			}
 			json.append("\n}\n");
 			Files.writeString(pack.resolve("assets").resolve(NAMESPACE).resolve("sounds.json"), json.toString(), StandardCharsets.UTF_8);
-			// formats 75 (1.21.11) to 104 (26.4.1)
+			// formats 34 (1.21.1) to 104 (26.4.1): old versions read pack_format + supported_formats, new ones min/max_format
 			Files.writeString(pack.resolve("pack.mcmeta"), """
 					{
 					  "pack": {
 					    "description": "Custom sounds for Rogo's Death Animations",
-					    "min_format": 75,
+					    "pack_format": 34,
+					    "supported_formats": [34, 104],
+					    "min_format": 34,
 					    "max_format": 104
 					  }
 					}
 					""", StandardCharsets.UTF_8);
+			// the mod's icon as the pack's picture
+			FabricLoader.getInstance().getModContainer(DeathAnimations.MOD_ID)
+					.flatMap(mod -> mod.findPath("assets/" + NAMESPACE + "/icon.png"))
+					.ifPresent(icon -> {
+						try {
+							Files.copy(icon, pack.resolve("pack.png"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+						} catch (IOException e) {
+							DeathAnimations.LOGGER.warn("Couldn't copy the pack icon", e);
+						}
+					});
 		} catch (IOException e) {
 			DeathAnimations.LOGGER.warn("Couldn't build the Custom sounds pack", e);
 		}

@@ -7,10 +7,10 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import java.util.Locale;
 //? if >=26.1 {
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-//?} else {
-/*import net.minecraft.client.gui.GuiGraphics;
-*///?}
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?} else {
+import net.minecraft.client.gui.GuiGraphics;
+//?}
 
 /** "Reset everything": you have to type confirm first, so it can't happen by accident. */
 public class ResetScreen extends Screen {
@@ -50,7 +50,8 @@ public class ResetScreen extends Screen {
 		Screens.open(new SettingsScreen(settingsParent));
 	}
 
-	@Override
+	//? if >=1.21.9 {
+	/*@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		if ((event.key() == 257 || event.key() == 335) && confirmed()) { // Enter
 			doReset();
@@ -58,25 +59,43 @@ public class ResetScreen extends Screen {
 		}
 		return super.keyPressed(event);
 	}
+	*///?} else {
+	@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if ((keyCode == 257 || keyCode == 335) && confirmed()) { // Enter
+			doReset();
+			return true;
+		}
+		return super.keyPressed(keyCode, scanCode, modifiers);
+	}
+	//?}
 
 	@Override
 	public void onClose() {
 		Screens.open(back); // Cancel: back to the settings, nothing changed
 	}
 
-	//? if >=26.1 {
-	@Override
+	//? if >=26.4 {
+	/*@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
 		draw(new Gfx(graphics));
 	}
-	//?} else {
+	*///?}
+	//? if >=26.1 <26.4 {
 	/*@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
+		draw(new Gfx(graphics));
+	}
+	*///?}
+	//? if <26.1 {
+	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
 		draw(new Gfx(graphics));
 	}
-	*///?}
+	//?}
 
 	private void draw(Gfx g) {
 		int cx = this.width / 2, y = this.height / 2 - 10;

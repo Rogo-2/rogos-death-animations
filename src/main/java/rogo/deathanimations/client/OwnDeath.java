@@ -98,6 +98,29 @@ public final class OwnDeath {
 		return true;
 	}
 
+	/**
+	 * The server sends an entity again (after you respawn): remove our frozen copy of it first,
+	 * so Minecraft doesn't have the same entity twice ("Duplicate entity UUID" in the log).
+	 */
+	public static void replaceFrozen(Entity incoming) {
+		if (frozen.isEmpty() || incoming == null) return;
+		Minecraft mc = Minecraft.getInstance();
+		removing = true;
+		try {
+			for (java.util.Iterator<Entity> it = frozen.iterator(); it.hasNext(); ) {
+				Entity old = it.next();
+				if (old != incoming && old.getUUID().equals(incoming.getUUID())) {
+					if (mc.level != null && mc.level.getEntity(old.getId()) == old) {
+						mc.level.removeEntity(old.getId(), Entity.RemovalReason.DISCARDED);
+					}
+					it.remove();
+				}
+			}
+		} finally {
+			removing = false;
+		}
+	}
+
 	/** After you respawn: really remove what we kept (unless the server already sent it again). */
 	private static void unfreeze() {
 		Minecraft mc = Minecraft.getInstance();

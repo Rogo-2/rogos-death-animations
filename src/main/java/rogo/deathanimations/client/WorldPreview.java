@@ -14,11 +14,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.zombie.Zombie;
-import net.minecraft.world.entity.player.PlayerSkin;
+//? if >=1.21.11 {
+/*import net.minecraft.world.entity.monster.zombie.Zombie;
+*///?} else {
+import net.minecraft.world.entity.monster.Zombie;
+//?}
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.world.phys.AABB;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -46,7 +50,7 @@ public final class WorldPreview {
 	private static ModConfig.OwnDeathSettings cameraSettings;
 	private static int respawnAt;
 	/** every sound the preview can make, so stopping it early also silences it */
-	private static final Set<Identifier> sounds = new HashSet<>();
+	private static final Set<ResourceLocation> sounds = new HashSet<>();
 
 	private WorldPreview() {
 	}
@@ -63,6 +67,11 @@ public final class WorldPreview {
 	/** On the stage with Sound "Like the box": sounds have no position (same loudness anywhere). */
 	public static boolean flatSound() {
 		return isActive() && ModConfig.get().previewFlatSound;
+	}
+
+	/** Flat sound only for the preview's own body: real deaths around you during a preview sound normal (by distance). */
+	public static boolean flatSoundFor(Entity entity) {
+		return flatSound() && entity != null && entity == dummy;
 	}
 
 	public static boolean isActive() {
@@ -240,7 +249,11 @@ public final class WorldPreview {
 		cameraSettings = camera.copy();
 		Vec3 feet = PreviewStage.active() ? PreviewStage.origin() : player.position();
 		DeathCamera.stageOffset = feet.subtract(player.position());
-		dummy.snapTo(feet.x, feet.y, feet.z, player.getYRot(), player.getXRot());
+		//? if >=1.21.5 {
+		/*dummy.snapTo(feet.x, feet.y, feet.z, player.getYRot(), player.getXRot());
+		*///?} else {
+		dummy.moveTo(feet.x, feet.y, feet.z, player.getYRot(), player.getXRot());
+		//?}
 		dummy.setYHeadRot(player.getYHeadRot());
 		dummy.yBodyRot = player.yBodyRot;
 		dummy.yBodyRotO = player.yBodyRot;
@@ -301,7 +314,11 @@ public final class WorldPreview {
 		faceYou = yaw + 180F;
 		cameraStartNanos = System.nanoTime();
 		smoothPos = null;
-		body.snapTo(x, y, z, faceYou, 0F);
+		//? if >=1.21.5 {
+		/*body.snapTo(x, y, z, faceYou, 0F);
+		*///?} else {
+		body.moveTo(x, y, z, faceYou, 0F);
+		//?}
 		body.setYHeadRot(faceYou);
 		body.yBodyRot = faceYou;
 		body.yBodyRotO = faceYou;
@@ -418,10 +435,10 @@ public final class WorldPreview {
 		PreviewStage.remove();
 		DeathCamera.stageOffset = Vec3.ZERO;
 		asYou = false;
-		for (Identifier sound : sounds) mc.getSoundManager().stop(sound, null);
+		for (ResourceLocation sound : sounds) mc.getSoundManager().stop(sound, null);
 		sounds.clear();
 		if (mc.level == null) return;
-		mc.particleEngine.clearParticles();
+		((rogo.deathanimations.mixin.ParticleEngineInvoker) mc.particleEngine).rda$clearParticles();
 		List<Integer> bolts = new ArrayList<>();
 		for (Entity entity : mc.level.entitiesForRendering()) {
 			if (entity instanceof LightningBolt && DeathEffects.isOurBolt(entity.getId())) bolts.add(entity.getId());

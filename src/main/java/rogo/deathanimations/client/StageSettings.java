@@ -29,7 +29,7 @@ public final class StageSettings {
 		// ---- Camera: Angle | Distance, then Circle speed under Distance (only for Circle)
 		section.accept("Camera", y);
 		y += 12;
-		CycleButton<PreviewAngle> angle = CycleButton.builder((PreviewAngle a) -> Component.literal(a.label), config.previewAngle)
+		CycleButton<PreviewAngle> angle = Cycle.builder((PreviewAngle a) -> Component.literal(a.label), config.previewAngle)
 				.withValues(PreviewAngle.values())
 				.create(x1, y, col, 20, Component.literal("Angle"), (button, value) -> {
 					config.previewAngle = value;
@@ -56,31 +56,31 @@ public final class StageSettings {
 		y += 4;
 		section.accept("Stage", y);
 		y += 12;
-		CycleButton<PreviewTime> time = CycleButton.builder((PreviewTime t) -> Component.literal(t.label), config.previewTime)
+		CycleButton<PreviewTime> time = Cycle.builder((PreviewTime t) -> Component.literal(t.label), config.previewTime)
 				.withValues(PreviewTime.values())
 				.create(x1, y, col, 20, Component.literal("Time"), (button, value) -> config.previewTime = value);
 		time.setTooltip(tip("Time of day during previews, only on your screen. Doesn't change your real time.\nOnly works while you're in the Overworld."));
 		add.accept(time);
-		CycleButton<PreviewWeather> weather = CycleButton.builder((PreviewWeather w) -> Component.literal(w.label), config.previewWeather)
+		CycleButton<PreviewWeather> weather = Cycle.builder((PreviewWeather w) -> Component.literal(w.label), config.previewWeather)
 				.withValues(PreviewWeather.values())
 				.create(x2, y, col, 20, Component.literal("Weather"), (button, value) -> config.previewWeather = value);
 		weather.setTooltip(tip("Weather during previews, only on your screen. Doesn't change your real weather.\nRain only shows where it can rain (not in deserts, snow in cold places)."));
 		add.accept(weather);
 		y += ROW;
-		CycleButton<Boolean> crosshair = CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)
+		CycleButton<Boolean> crosshair = Cycle.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)
 				.create(x1, y, col, 20, Component.literal("Crosshair"), (button, value) -> config.previewHideCrosshair = value);
 		crosshair.setTooltip(tip("Hides your crosshair while a preview plays, so it's not in the middle of the shot."));
 		add.accept(crosshair);
-		CycleButton<Boolean> chat = CycleButton.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideChat)
+		CycleButton<Boolean> chat = Cycle.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideChat)
 				.create(x2, y, col, 20, Component.literal("Chat"), (button, value) -> config.previewHideChat = value);
 		chat.setTooltip(tip("Hides the chat while a preview plays."));
 		add.accept(chat);
 		y += ROW;
-		CycleButton<Boolean> quality = CycleButton.booleanBuilder(Component.literal("High"), Component.literal("Low"), config.previewStageHighQuality)
+		CycleButton<Boolean> quality = Cycle.booleanBuilder(Component.literal("High"), Component.literal("Low"), config.previewStageHighQuality)
 				.create(x1, y, col, 20, Component.literal("Quality"), (button, value) -> config.previewStageHighQuality = value);
 		quality.setTooltip(tip("High: the grass floor looks smooth everywhere.\nLow: fewer floor tiles, for slower computers."));
 		add.accept(quality);
-		CycleButton<Boolean> sound = CycleButton.booleanBuilder(Component.literal("Off"), Component.literal("On"), config.previewFlatSound)
+		CycleButton<Boolean> sound = Cycle.booleanBuilder(Component.literal("Off"), Component.literal("On"), config.previewFlatSound)
 				.create(x2, y, col, 20, Component.literal("Sound by distance"), (button, value) -> config.previewFlatSound = value);
 		sound.setTooltip(tip("Off: sounds on the stage are just as loud as in Preview in box, wherever the camera is.\n"
 				+ "On: sounds get quieter the further the camera is from the body, like a real kill in game. "

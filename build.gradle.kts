@@ -30,6 +30,7 @@ repositories {
     }
     strictMaven("https://www.cursemaven.com", "CurseForge", "curse.maven")
     strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
+    strictMaven("https://maven.terraformersmc.com/releases", "Terraformers", "com.terraformersmc")
 }
 
 dependencies {
@@ -40,6 +41,10 @@ dependencies {
     // Use `mod{dependency type}` even on 26.1+ - loom-back-compat converts them
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
     modImplementation("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
+
+    // Mod Menu: optional. Only needed to compile the settings button; also loaded in runClient for testing
+    modCompileOnly("com.terraformersmc:modmenu:${sc.properties["deps.modmenu"]}")
+    modLocalRuntime("com.terraformersmc:modmenu:${sc.properties["deps.modmenu"]}")
 }
 
 loom {
@@ -83,6 +88,16 @@ tasks {
         }
 
         filesMatching("fabric.mod.json") { expand(props) }
+
+        // Screen filter files: Minecraft changed their format a few times, so each jar only gets its own set
+        // (the others would show "Failed to parse post chain" errors in the log)
+        val filterTag = when {
+            sc.current.parsed >= "26.4" -> "v26"
+            sc.current.parsed >= "1.21.9" -> "v121"
+            sc.current.parsed >= "1.21.5" -> "v1215"
+            else -> "v1213"
+        }
+        exclude { it.path.contains("/post_effect/") && !it.name.endsWith("_$filterTag.json") }
 
         val mixinJava = "JAVA_${requiredJava.majorVersion}"
         filesMatching("*.mixins.json") { expand("java" to mixinJava) }

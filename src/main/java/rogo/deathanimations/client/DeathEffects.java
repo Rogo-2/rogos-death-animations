@@ -10,11 +10,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-//? if >=26.1 {
-import net.minecraft.world.entity.EntityTypes;
-//?} else {
-/*import net.minecraft.world.entity.EntityType;
-*///?}
+//? if >=26.2 {
+/*import net.minecraft.world.entity.EntityTypes;
+*///?} else {
+import net.minecraft.world.entity.EntityType;
+//?}
 
 import java.util.Random;
 
@@ -36,15 +36,16 @@ public final class DeathEffects {
 	public static void onDeathStart(LivingEntity entity, ModConfig.TargetSettings settings) {
 		ClientLevel level = Minecraft.getInstance().level;
 		if (level == null) return;
+		DevLog.effect("world", "death start of " + entity.getType().getDescriptionId() + " #" + entity.getId() + ", style " + settings.style);
 		Vec3 center = entity.position().add(0, entity.getBbHeight() / 2, 0);
-		play(level, center, EffectRecipe.start(settings), settings);
+		play(level, center, EffectRecipe.start(settings), settings, entity);
 
 		if (settings.style == DeathStyle.LIGHTNING) {
-			//? if >=26.1 {
-			LightningBolt bolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
-			//?} else {
-			/*LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
-			*///?}
+			//? if >=26.2 {
+			/*LightningBolt bolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
+			*///?} else {
+			LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
+			//?}
 			bolt.setId(nextFakeId--);
 			DeathSounds.setBoltVolume(bolt.getId(), DeathSounds.thunderVolume(settings)); // thunder at your volume (none unless Style's sound)
 			bolt.setPos(entity.getX(), entity.getY(), entity.getZ());
@@ -56,9 +57,10 @@ public final class DeathEffects {
 	public static void onDeathEnd(LivingEntity entity, ModConfig.TargetSettings settings, Vec3 bodyPos) {
 		ClientLevel level = Minecraft.getInstance().level;
 		if (level == null) return;
+		DevLog.effect("world", "death end of " + entity.getType().getDescriptionId() + " #" + entity.getId() + ", style " + settings.style);
 		double lift = settings.style == DeathStyle.LAUNCH ? EffectRecipe.launchOffset(settings, 1F) : 0;
 		Vec3 middle = bodyPos.add(0, lift + entity.getBbHeight() / 2, 0);
-		play(level, middle, EffectRecipe.end(settings), settings); // (the poof itself is played by Corpses)
+		play(level, middle, EffectRecipe.end(settings), settings, entity); // (the poof itself is played by Corpses)
 	}
 
 	/** Launch: a few sparks at the flying body's feet, every tick (the trail). */
@@ -70,10 +72,11 @@ public final class DeathEffects {
 		Vec3 frozenAt = settings.stopInPlace ? FrozenPoses.positionOf(entity) : null;
 		Vec3 base = frozenAt != null ? frozenAt : entity.position();
 		float progress = Math.min(1F, entity.deathTime / (float) settings.durationTicks);
-		play(level, base.add(0, EffectRecipe.launchOffset(settings, progress), 0), effect, settings);
+		play(level, base.add(0, EffectRecipe.launchOffset(settings, progress), 0), effect, settings, entity);
 	}
 
-	private static void play(ClientLevel level, Vec3 center, EffectRecipe.Effect effect, ModConfig.TargetSettings settings) {
+	private static void play(ClientLevel level, Vec3 center, EffectRecipe.Effect effect, ModConfig.TargetSettings settings, LivingEntity entity) {
+		boolean flat = WorldPreview.flatSoundFor(entity); // the stage body, with Sound by distance off
 		for (EffectRecipe.Burst burst : effect.bursts()) {
 			for (int i = 0; i < burst.count(); i++) {
 				double[] v = randomDirection(burst.speed());
@@ -109,7 +112,8 @@ public final class DeathEffects {
 			}
 		}
 		for (EffectRecipe.Sound sound : effect.sounds()) {
-			if (WorldPreview.flatSound()) { // on the stage (Sound: Like the box): no fading with distance
+			DevLog.sound(flat ? "stage" : "world", sound.event(), sound.volume());
+			if (flat) { // on the stage (Sound: Like the box): no fading with distance
 				DeathSounds.playUi(sound.event(), sound.volume(), sound.pitch());
 				continue;
 			}

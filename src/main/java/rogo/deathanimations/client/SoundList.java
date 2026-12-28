@@ -1,7 +1,7 @@
 package rogo.deathanimations.client;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 import java.util.ArrayList;
@@ -62,7 +62,7 @@ public final class SoundList {
 	public static List<String> all() {
 		if (all == null) {
 			List<String> list = new ArrayList<>();
-			for (Identifier id : BuiltInRegistries.SOUND_EVENT.keySet()) {
+			for (ResourceLocation id : BuiltInRegistries.SOUND_EVENT.keySet()) {
 				String path = id.getPath();
 				if (path.startsWith("music.") || path.startsWith("music_disc.")) continue;
 				list.add(id.toString());
@@ -88,7 +88,7 @@ public final class SoundList {
 
 	/** "minecraft:block.note_block.bell" -> "Note block bell" (the block / entity / item part is left out) */
 	public static String pretty(String id) {
-		Identifier parsed = Identifier.tryParse(id);
+		ResourceLocation parsed = ResourceLocation.tryParse(id);
 		String path = parsed == null ? id : parsed.getPath();
 		String[] parts = path.split("\\.");
 		StringBuilder text = new StringBuilder();
@@ -110,8 +110,8 @@ public final class SoundList {
 	}
 
 	public static SoundEvent event(String id) {
-		Identifier parsed = Identifier.tryParse(id);
-		if (parsed == null) parsed = Identifier.parse(DEFAULT_CUSTOM);
+		ResourceLocation parsed = ResourceLocation.tryParse(id);
+		if (parsed == null) parsed = ResourceLocation.parse(DEFAULT_CUSTOM);
 		return SoundEvent.createVariableRangeEvent(parsed);
 	}
 }

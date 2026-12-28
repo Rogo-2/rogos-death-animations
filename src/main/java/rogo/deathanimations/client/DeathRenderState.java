@@ -10,4 +10,12 @@ public interface DeathRenderState {
 	float rda$getProgress();
 
 	void rda$setProgress(float progress);
+
+	/**
+	 * How far the body is drawn away from where the entity really is (Launch, Stop in place).
+	 * Only used before 1.21.9: newer versions draw the body where the render state says.
+	 */
+	double[] rda$getOffset();
+
+	void rda$setOffset(double x, double y, double z);
 }

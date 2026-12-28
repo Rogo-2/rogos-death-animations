@@ -10,10 +10,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 //? if >=26.1 {
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-//?} else {
-/*import net.minecraft.client.gui.GuiGraphics;
-*///?}
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
+*///?} else {
+import net.minecraft.client.gui.GuiGraphics;
+//?}
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -282,12 +282,18 @@ public class SettingsScreen extends Screen {
 	public static boolean coveredByDropdown(AbstractWidget widget) {
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		if (!(Screens.current() instanceof SettingsScreen s) || s.openDropdown == null || s.dropdownList == null || widget == s.dropdownList) return false;
-		double mx = mc.mouseHandler.getScaledXPos(mc.getWindow()), my = mc.mouseHandler.getScaledYPos(mc.getWindow());
+		//? if >=1.21.5 {
+		/*double mx = mc.mouseHandler.getScaledXPos(mc.getWindow()), my = mc.mouseHandler.getScaledYPos(mc.getWindow());
+		*///?} else {
+		double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
+		double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
+		//?}
 		return s.dropdownList.isMouseOver(mx, my);
 	}
 
 	/** While a dropdown is open, clicks go to its choices first; a click anywhere else closes it. */
-	@Override
+	//? if >=1.21.9 {
+	/*@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (openDropdown != null && dropdownList != null) {
 			if (dropdownList.isMouseOver(event.x(), event.y())) return dropdownList.mouseClicked(event, doubleClick);
@@ -297,8 +303,28 @@ public class SettingsScreen extends Screen {
 		}
 		return super.mouseClicked(event, doubleClick);
 	}
-
+	*///?} else {
 	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (openDropdown != null && dropdownList != null) {
+			boolean overList = dropdownList.isMouseOver(mouseX, mouseY); // (picking a choice rebuilds the screen)
+			boolean handled = !overList || dropdownList.mouseClicked(mouseX, mouseY, button);
+			if (!overList) {
+				openDropdown = null;
+				this.rebuildWidgets();
+			}
+			// old versions send the mouse release to whatever is focused: after the list closes that can be a new slider
+			// right under the mouse (Height, when you pick Launch), which then clicks a second time
+			this.setDragging(false);
+			this.setFocused(null);
+			return handled;
+		}
+		return super.mouseClicked(mouseX, mouseY, button);
+	}
+	//?}
+
+	//? if >=1.21.9 {
+	/*@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		if (openDropdown != null && event.key() == 256) { // Esc closes the dropdown, not the settings
 			openDropdown = null;
@@ -307,6 +333,17 @@ public class SettingsScreen extends Screen {
 		}
 		return super.keyPressed(event);
 	}
+	*///?} else {
+	@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (openDropdown != null && keyCode == 256) { // Esc closes the dropdown, not the settings
+			openDropdown = null;
+			this.rebuildWidgets();
+			return true;
+		}
+		return super.keyPressed(keyCode, scanCode, modifiers);
+	}
+	//?}
 
 	/** how far the drawn things (section names, lines, notes) moved since the widgets were built */
 	private int scrollShift() {
@@ -361,14 +398,14 @@ public class SettingsScreen extends Screen {
 				v -> v == 0 ? "Off" : v + "%", () -> pendingMasterVolume, v -> ModConfig.previewMasterVolume = pendingMasterVolume = v, () -> {
 		}));
 		volume.setTooltip(tip("Volume of every sound the mod plays, on top of each tab's own volume.\nOnly for this mod: Minecraft's own volume settings still count too."));
-		CycleButton<ShowIn> showIn = this.addRenderableWidget(CycleButton.builder((ShowIn v) -> Component.literal(v.label), pendingShowIn)
+		CycleButton<ShowIn> showIn = this.addRenderableWidget(Cycle.builder((ShowIn v) -> Component.literal(v.label), pendingShowIn)
 				.withValues(ShowIn.values())
 				.create(x2, y, col, 20, Component.literal("Works in"), (button, value) -> pendingShowIn = value));
 		showIn.setTooltip(tip("Where the mod does anything: everywhere, only in singleplayer, or only on servers."));
 		y += ROW;
 		List<Integer> limits = new ArrayList<>(List.of(0, 3, 5, 10, 20));
 		if (!limits.contains(pendingEffectLimit)) limits.add(pendingEffectLimit);
-		CycleButton<Integer> limit = this.addRenderableWidget(CycleButton.builder(
+		CycleButton<Integer> limit = this.addRenderableWidget(Cycle.builder(
 						(Integer n) -> Component.literal(n == 0 ? "No limit" : n + " at once"), pendingEffectLimit)
 				.withValues(limits)
 				.create(x1, y, col, 20, Component.literal("Effect limit"), (button, value) -> pendingEffectLimit = value));
@@ -540,7 +577,7 @@ public class SettingsScreen extends Screen {
 		}, x, y, w));
 		styleButton.setTooltip(tip(style.description()));
 		y += ROW;
-		CycleButton<Boolean> motion = panel(CycleButton.builder(
+		CycleButton<Boolean> motion = panel(Cycle.builder(
 						(Boolean inPlace) -> Component.literal(inPlace ? "Stop in place" : "Keep moving"), s.stopInPlace)
 				.withValues(true, false)
 				.create(x, y, half, 20, Component.literal("Body"), (button, value) -> {
@@ -600,7 +637,7 @@ public class SettingsScreen extends Screen {
 
 		// ---- Colour: mode | colour code | open / close the colour box
 		y = section("Colour", y, true);
-		CycleButton<ColorMode> mode = panel(CycleButton.builder((ColorMode m) -> Component.literal(m.label), s.colorMode)
+		CycleButton<ColorMode> mode = panel(Cycle.builder((ColorMode m) -> Component.literal(m.label), s.colorMode)
 				.withValues(ColorMode.values())
 				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
 					s.colorMode = value;
@@ -661,7 +698,7 @@ public class SettingsScreen extends Screen {
 		// ---- Sound
 		y = section("Sound", y, true);
 		boolean custom = s.soundMode == SoundMode.CUSTOM;
-		CycleButton<SoundMode> soundMode = panel(CycleButton.builder((SoundMode m) -> Component.literal(m.label), s.soundMode)
+		CycleButton<SoundMode> soundMode = panel(Cycle.builder((SoundMode m) -> Component.literal(m.label), s.soundMode)
 				.withValues(SoundMode.values())
 				.create(x, y, half, 20, Component.literal("Sound"), (button, value) -> {
 					s.soundMode = value;
@@ -706,7 +743,7 @@ public class SettingsScreen extends Screen {
 		int x = left(), half = half(), x2 = left() + half + 4, w = panelWidth();
 
 		y = section("Camera", y, false);
-		CycleButton<CameraMode> camera = panel(CycleButton.builder((CameraMode m) -> Component.literal(m.label), o.camera)
+		CycleButton<CameraMode> camera = panel(Cycle.builder((CameraMode m) -> Component.literal(m.label), o.camera)
 				.withValues(CameraMode.values())
 				.create(x, y, w, 20, Component.literal("Camera"), (button, value) -> {
 					o.camera = value;
@@ -737,7 +774,7 @@ public class SettingsScreen extends Screen {
 
 		// ---- Death screen
 		y = section("Death screen", y, false);
-		CycleButton<Boolean> screenButton = panel(CycleButton.builder(
+		CycleButton<Boolean> screenButton = panel(Cycle.builder(
 						(Boolean custom) -> Component.literal(custom ? "Cinematic" : "Vanilla"), o.customScreen)
 				.withValues(true, false)
 				.create(x, y, half, 20, Component.literal("Death screen"), (button, value) -> {
@@ -796,7 +833,7 @@ public class SettingsScreen extends Screen {
 		choices.add(TEXT_CUSTOM);
 		String current = o.deathText.isBlank() ? TEXT_OFF
 				: java.util.List.of(TEXT_PRESETS).contains(o.deathText) ? o.deathText : TEXT_CUSTOM;
-		CycleButton<String> text = panel(CycleButton.builder((String c) -> Component.literal(c), current)
+		CycleButton<String> text = panel(Cycle.builder((String c) -> Component.literal(c), current)
 				.withValues(choices)
 				.create(x, y, w, 20, Component.literal("Death text"), (button, value) -> {
 					if (value.equals(TEXT_OFF)) o.deathText = "";
@@ -819,7 +856,7 @@ public class SettingsScreen extends Screen {
 			y += ROW;
 		}
 		boolean textOn = !o.deathText.isBlank() && o.customScreen; // big text and killer info only on the Cinematic screen
-		CycleButton<TextAnimation> anim = panel(CycleButton.builder((TextAnimation a) -> Component.literal(a.label), o.textAnimation)
+		CycleButton<TextAnimation> anim = panel(Cycle.builder((TextAnimation a) -> Component.literal(a.label), o.textAnimation)
 				.withValues(TextAnimation.values())
 				.create(x, y, half, 20, Component.literal("Animation"), (button, value) -> o.textAnimation = value));
 		anim.setTooltip(tip("How the text comes in."));
@@ -832,7 +869,7 @@ public class SettingsScreen extends Screen {
 				ticks -> String.format(Locale.ROOT, "%.2fs", ticks / 20.0), () -> o.textDelayTicks, v -> o.textDelayTicks = v, () -> {
 		}));
 		shows.setTooltip(tip("How long after you die the text shows up."));
-		CycleButton<KillerInfo> killer = panel(CycleButton.builder((KillerInfo k) -> Component.literal(k.label), o.killerInfo)
+		CycleButton<KillerInfo> killer = panel(Cycle.builder((KillerInfo k) -> Component.literal(k.label), o.killerInfo)
 				.withValues(KillerInfo.values())
 				.create(x2, y, half, 20, Component.literal("Killer info"), (button, value) -> o.killerInfo = value));
 		killer.setTooltip(tip(o.customScreen ? "Shows who killed you under the text, or what did (Gravity, Lava...)."
@@ -841,7 +878,7 @@ public class SettingsScreen extends Screen {
 		killer.active = o.customScreen;
 		y += ROW;
 		// colour: the same as the effect's (Default / Custom with swatch, code and Palette / Rainbow)
-		CycleButton<ColorMode> colorMode = panel(CycleButton.builder((ColorMode m) -> Component.literal(m.label), o.textColorMode)
+		CycleButton<ColorMode> colorMode = panel(Cycle.builder((ColorMode m) -> Component.literal(m.label), o.textColorMode)
 				.withValues(ColorMode.values())
 				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
 					o.textColorMode = value;
@@ -898,7 +935,7 @@ public class SettingsScreen extends Screen {
 
 		// ---- Auto respawn
 		y = section("Auto respawn", y, false);
-		CycleButton<AutoRespawnMode> auto = panel(CycleButton.builder(
+		CycleButton<AutoRespawnMode> auto = panel(Cycle.builder(
 						(AutoRespawnMode m) -> Component.literal(m.label), o.autoRespawnMode)
 				.withValues(AutoRespawnMode.values())
 				.create(x, y, half, 20, Component.literal("Auto respawn"), (button, value) -> {
@@ -917,7 +954,7 @@ public class SettingsScreen extends Screen {
 
 		// ---- Respawn animation
 		y = section("Respawn animation", y, true);
-		CycleButton<RespawnAnimation> anim = panel(CycleButton.builder((RespawnAnimation r) -> Component.literal(r.label), o.respawnAnim)
+		CycleButton<RespawnAnimation> anim = panel(Cycle.builder((RespawnAnimation r) -> Component.literal(r.label), o.respawnAnim)
 				.withValues(RespawnAnimation.values())
 				.create(x, y, w, 20, Component.literal("Respawn animation"), (button, value) -> {
 					o.respawnAnim = value;
@@ -1010,7 +1047,11 @@ public class SettingsScreen extends Screen {
 			this.rebuildWidgets();
 		}).bounds(x, y, 56, 20).build());
 		EditBox searchBox = this.addRenderableWidget(new EditBox(this.font, x + 60, y, w - 60, 20, Component.literal("Search")));
-		searchBox.setHint(Component.literal("Search sounds...").withStyle(EditBox.SEARCH_HINT_STYLE));
+		//? if >=1.21.9 {
+		/*searchBox.setHint(Component.literal("Search sounds...").withStyle(EditBox.SEARCH_HINT_STYLE));
+		*///?} else {
+		searchBox.setHint(Component.literal("Search sounds...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+		//?}
 		searchBox.setValue(search);
 		searchBox.setResponder(text -> {
 			search = text;
@@ -1153,11 +1194,11 @@ public class SettingsScreen extends Screen {
 	}
 
 	private static void setVisible(AbstractWidget widget, boolean visible) {
-		//? if >=26.1 {
-		widget.setVisible(visible);
-		//?} else {
-		/*widget.visible = visible;
-		*///?}
+		//? if >=26.4 {
+		/*widget.setVisible(visible);
+		*///?} else {
+		widget.visible = visible;
+		//?}
 	}
 
 	// ------------------------------------------------------------ bottom buttons
@@ -1325,8 +1366,8 @@ public class SettingsScreen extends Screen {
 	// ------------------------------------------------------------ drawing
 
 	// The preview is drawn with the background, so the buttons on top of it stay visible.
-	//? if >=26.1 {
-	@Override
+	//? if >=26.4 {
+	/*@Override
 	public void extractBackground(GuiGraphicsExtractor graphics) {
 		super.extractBackground(graphics);
 		Gfx g = new Gfx(graphics);
@@ -1338,8 +1379,23 @@ public class SettingsScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
 	}
-	//?} else {
+	*///?}
+	//? if >=26.1 <26.4 {
 	/*@Override
+	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractBackground(graphics, mouseX, mouseY, delta);
+		Gfx g = new Gfx(graphics);
+		drawPreview(g);
+		draw(g); // names, lines and notes under the widgets (so an open dropdown covers them)
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(graphics, mouseX, mouseY, delta);
+	}
+	*///?}
+	//? if <26.1 {
+	@Override
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.renderBackground(graphics, mouseX, mouseY, delta);
 		Gfx g = new Gfx(graphics);
@@ -1351,7 +1407,7 @@ public class SettingsScreen extends Screen {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
 	}
-	*///?}
+	//?}
 
 	private void drawPreview(Gfx g) {
 		g.headerSeparator(0, TAB_Y + 20, this.width); // vanilla line under the tabs (they sit on it)

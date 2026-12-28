@@ -7,8 +7,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 //? if <26.1 {
-/*import net.minecraft.world.entity.EntityType;
-*///?}
+import net.minecraft.world.entity.EntityType;
+//?}
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -85,11 +85,11 @@ public final class PreviewStage {
 	}
 
 	private static void add(ClientLevel level, BlockState block, float x, float y, float z, float size, float height) {
-		//? if >=26.1 {
-		Display.BlockDisplay part = new Display.BlockDisplay(net.minecraft.world.entity.EntityTypes.BLOCK_DISPLAY, level);
-		//?} else {
-		/*Display.BlockDisplay part = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
-		*///?}
+		//? if >=26.2 {
+		/*Display.BlockDisplay part = new Display.BlockDisplay(net.minecraft.world.entity.EntityTypes.BLOCK_DISPLAY, level);
+		*///?} else {
+		Display.BlockDisplay part = new Display.BlockDisplay(net.minecraft.world.entity.EntityType.BLOCK_DISPLAY, level);
+		//?}
 		part.setId(nextId--);
 		part.setPos(origin.x, origin.y, origin.z); // every part sits in the middle; the offset moves the block
 		part.setBlockState(block);
