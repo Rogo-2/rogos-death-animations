@@ -71,11 +71,11 @@ Try everything before you use it:
 
 ## How to open
 
-Type `/deathanimations` in chat, or use [Mod Menu](https://modrinth.com/mod/modmenu).
+Type `/deathanimations` in chat, or use [Mod Menu](https://www.curseforge.com/minecraft/mc-mods/modmenu).
 
 ## Versions
 
-Fabric, Minecraft **1.21.2 to 26.4.1**. Needs [Fabric API](https://modrinth.com/mod/fabric-api).
+Fabric, Minecraft **1.21.2 to 26.4.1**. Needs [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api).
 
 Download the file for your version:
 
