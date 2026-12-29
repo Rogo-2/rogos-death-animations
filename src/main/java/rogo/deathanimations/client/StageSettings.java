@@ -59,12 +59,12 @@ public final class StageSettings {
 		CycleButton<PreviewTime> time = Cycle.builder((PreviewTime t) -> Component.literal(t.label), config.previewTime)
 				.withValues(PreviewTime.values())
 				.create(x1, y, col, 20, Component.literal("Time"), (button, value) -> config.previewTime = value);
-		time.setTooltip(tip("Time of day during previews, only on your screen. Doesn't change your real time.\nOnly works while you're in the Overworld."));
+		time.setTooltip(tip("Time of day during previews, only on your screen. Doesn't change your real time.\nSame as world: shows your real time.\nOnly works while you're in the Overworld."));
 		add.accept(time);
 		CycleButton<PreviewWeather> weather = Cycle.builder((PreviewWeather w) -> Component.literal(w.label), config.previewWeather)
 				.withValues(PreviewWeather.values())
 				.create(x2, y, col, 20, Component.literal("Weather"), (button, value) -> config.previewWeather = value);
-		weather.setTooltip(tip("Weather during previews, only on your screen. Doesn't change your real weather.\nRain only shows where it can rain (not in deserts, snow in cold places)."));
+		weather.setTooltip(tip("Weather during previews, only on your screen. Doesn't change your real weather.\nSame as world: shows your real weather.\nRain only shows where it can rain (not in deserts, snow in cold places)."));
 		add.accept(weather);
 		y += ROW;
 		CycleButton<Boolean> crosshair = Cycle.booleanBuilder(Component.literal("Hidden"), Component.literal("Shown"), config.previewHideCrosshair)

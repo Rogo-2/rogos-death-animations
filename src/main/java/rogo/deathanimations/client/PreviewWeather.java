@@ -2,7 +2,7 @@ package rogo.deathanimations.client;
 
 /** Weather shown during a preview (only on your screen). */
 public enum PreviewWeather {
-	WORLD("Doesn't change", -1F, -1F),
+	WORLD("Same as world", -1F, -1F),
 	CLEAR("Clear", 0F, 0F),
 	RAIN("Rain", 1F, 0F),
 	THUNDER("Thunderstorm", 1F, 1F);

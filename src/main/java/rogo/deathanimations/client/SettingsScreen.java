@@ -139,6 +139,7 @@ public class SettingsScreen extends Screen {
 		ownDeathHelpY = -1;
 		timelineLineY = -1;
 		ownDeathAboutY = -1;
+		tabAboutY = -1;
 		swatchColor = null;
 		soundRows.clear();
 		starButtons.clear();
@@ -513,6 +514,11 @@ public class SettingsScreen extends Screen {
 		int x = left(), half = half(), x2 = left() + half + 4, y = TOP, w = panelWidth();
 		DeathStyle style = s.style;
 
+		// one line at the top: whose deaths this tab is for
+		tabAboutY = y;
+		y += this.font.split(Component.literal(target.about), w).size() * 10 + 4;
+		panelTop = y;
+
 		if (target == Target.MY_DEATH) {
 			// ---- Preset: one-click looks (or Custom = your own settings)
 			OwnDeathPresets.Preset on = OwnDeathPresets.matching(pending.get(Target.MY_DEATH), pendingOwnDeath);
@@ -747,7 +753,7 @@ public class SettingsScreen extends Screen {
 			"What your camera does while you're dead.",
 			"What you see while you're dead: the death screen, screen effects and death text.",
 			"How you come back: auto respawn and the respawn animation."};
-	private int timelineLineY = -1, timelineArrowY = -1, ownDeathAboutY = -1, aboutLineY = -1;
+	private int timelineLineY = -1, timelineArrowY = -1, ownDeathAboutY = -1, aboutLineY = -1, tabAboutY = -1;
 	private final List<Integer> timelineArrows = new ArrayList<>();
 
 	private void initOwnDeathCamera(int y) {
@@ -1487,6 +1493,15 @@ public class SettingsScreen extends Screen {
 				}
 			}
 			return;
+		}
+
+		// the line at the top of the tab: whose deaths it's for
+		if (!pickingSound && tabAboutY >= 0) {
+			int ty = tabAboutY;
+			for (var part : this.font.split(Component.literal(tab.about), panelWidth())) {
+				g.text(this.font, part, left(), ty, GREY);
+				ty += 10;
+			}
 		}
 
 		// My own death: a line under Preset, arrows between the steps, and what the open step is about
