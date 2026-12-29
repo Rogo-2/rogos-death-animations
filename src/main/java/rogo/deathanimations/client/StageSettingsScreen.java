@@ -5,10 +5,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 //? if >=26.1 {
-/*import net.minecraft.client.gui.GuiGraphicsExtractor;
-*///?} else {
-import net.minecraft.client.gui.GuiGraphics;
-//?}
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;
+*///?}
 
 /** Stage settings, opened from the button next to Preview on stage. */
 public class StageSettingsScreen extends Screen {
@@ -107,12 +107,12 @@ public class StageSettingsScreen extends Screen {
 	}
 
 	//? if >=26.4 {
-	/*@Override
+	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
 		draw(new Gfx(graphics));
 	}
-	*///?}
+	//?}
 	//? if >=26.1 <26.4 {
 	/*@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
@@ -121,12 +121,12 @@ public class StageSettingsScreen extends Screen {
 	}
 	*///?}
 	//? if <26.1 {
-	@Override
+	/*@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
 		draw(new Gfx(graphics));
 	}
-	//?}
+	*///?}
 
 	private void draw(Gfx g) {
 		int y = Math.max(40, this.height / 2 - 70);

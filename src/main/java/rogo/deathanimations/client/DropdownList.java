@@ -4,14 +4,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 //? if >=1.21.9 {
-/*import net.minecraft.client.input.MouseButtonEvent;
-*///?}
+import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.network.chat.Component;
 //? if >=26.1 {
-/*import net.minecraft.client.gui.GuiGraphicsExtractor;
-*///?} else {
-import net.minecraft.client.gui.GuiGraphics;
-//?}
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;
+*///?}
 
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -55,18 +55,18 @@ public class DropdownList extends AbstractWidget {
 	}
 
 	//? if >=1.21.9 {
-	/*@Override
+	@Override
 	public void onClick(MouseButtonEvent event, boolean doubleClick) {
 		int i = indexAt(event.x(), event.y());
 		if (i >= 0) pick.accept(i);
 	}
-	*///?} else {
-	@Override
+	//?} else {
+	/*@Override
 	public void onClick(double mouseX, double mouseY) {
 		int i = indexAt(mouseX, mouseY);
 		if (i >= 0) pick.accept(i);
 	}
-	//?}
+	*///?}
 
 	private void draw(Gfx g, int mouseX, int mouseY) {
 		int x = getX(), y = getY(), w = getWidth(), h = getHeight();
@@ -127,14 +127,14 @@ public class DropdownList extends AbstractWidget {
 	}
 
 	//? if >=26.4 {
-	/*@Override
+	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 		var mc = Minecraft.getInstance();
 		double mx = mc.mouseHandler.getScaledXPos(mc.getWindow());
 		double my = mc.mouseHandler.getScaledYPos(mc.getWindow());
 		draw(new Gfx(graphics), (int) mx, (int) my);
 	}
-	*///?}
+	//?}
 	//? if >=26.1 <26.4 {
 	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
@@ -145,12 +145,12 @@ public class DropdownList extends AbstractWidget {
 	}
 	*///?}
 	//? if <26.1 {
-	@Override
+	/*@Override
 	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		Gfx g = new Gfx(graphics);
 		g.onTop(() -> draw(g, mouseX, mouseY));
 	}
-	//?}
+	*///?}
 
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput output) {

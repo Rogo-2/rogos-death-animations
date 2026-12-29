@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -105,15 +105,15 @@ public final class DeathText {
 	private static void drawMobHead(Gfx g, Entity entity, int x, int y, int size) {
 		try {
 			//? if >=1.21.9 {
-			/*EntityRenderState state = Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(entity, 1F);
+			EntityRenderState state = Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(entity, 1F);
 			state.lightCoords = 15728880; // full bright
-			*///?} else {
-			EntityRenderState state = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1F);
+			//?} else {
+			/*EntityRenderState state = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1F);
 			if (state instanceof DeathRenderState extra) extra.rda$setOffset(0, 0, 0); // the head stays in its box
-			//?}
+			*///?}
 			//? if <1.21.5 {
-			EntityRenderers.tag(state, entity.getType());
-			//?}
+			/*EntityRenderers.tag(state, entity.getType());
+			*///?}
 			if (state instanceof LivingEntityRenderState living) {
 				living.bodyRot = 180F;
 				living.yRot = 0F;

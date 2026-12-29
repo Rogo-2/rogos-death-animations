@@ -2,7 +2,7 @@ package rogo.deathanimations.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * During "Preview on stage" of your own death: a pretend death screen drawn over the game (a real screen
@@ -10,9 +10,9 @@ import net.minecraft.resources.ResourceLocation;
  * the respawn the Respawn button lights up like it was clicked.
  */
 public final class PreviewDeathScreen {
-	private static final ResourceLocation BUTTON = ResourceLocation.withDefaultNamespace("widget/button");
-	private static final ResourceLocation BUTTON_HOVER = ResourceLocation.withDefaultNamespace("widget/button_highlighted");
-	private static final ResourceLocation BUTTON_OFF = ResourceLocation.withDefaultNamespace("widget/button_disabled");
+	private static final Identifier BUTTON = Identifier.withDefaultNamespace("widget/button");
+	private static final Identifier BUTTON_HOVER = Identifier.withDefaultNamespace("widget/button_highlighted");
+	private static final Identifier BUTTON_OFF = Identifier.withDefaultNamespace("widget/button_disabled");
 	/** how long the buttons stay before Respawn gets "clicked" */
 	public static final int SHOW_TICKS = 15;
 	private static final int CLICK_TICKS = 6;

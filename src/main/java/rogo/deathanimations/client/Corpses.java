@@ -106,7 +106,9 @@ public final class Corpses {
 				}
 			}
 		}
-		finished.removeIf(id -> level.getEntity(id) == null);
+		// forget a finished body once it's gone, or alive again: you respawn as the same entity (same id),
+		// so without this every death after your first was "already finished" and your body hid instantly
+		finished.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !DeathStyles.isDying(living));
 		started.removeIf(id -> !(level.getEntity(id) instanceof LivingEntity living) || !DeathStyles.isDying(living));
 	}
 

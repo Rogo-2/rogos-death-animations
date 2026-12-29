@@ -4,22 +4,22 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 //? if >=1.21.9 {
-/*import net.minecraft.client.input.MouseButtonEvent;
-*///?}
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-//? if >=26.1 {
-/*import net.minecraft.client.gui.GuiGraphicsExtractor;
-*///?} else {
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
 //?}
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+//? if >=26.1 {
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;
+*///?}
 
 /** A tab at the top, drawn with Minecraft's own tab textures (the open one is raised and lighter). */
 public class TabWidget extends AbstractWidget {
-	private static final ResourceLocation TAB = ResourceLocation.withDefaultNamespace("widget/tab");
-	private static final ResourceLocation TAB_HOVER = ResourceLocation.withDefaultNamespace("widget/tab_highlighted");
-	private static final ResourceLocation SELECTED = ResourceLocation.withDefaultNamespace("widget/tab_selected");
-	private static final ResourceLocation SELECTED_HOVER = ResourceLocation.withDefaultNamespace("widget/tab_selected_highlighted");
+	private static final Identifier TAB = Identifier.withDefaultNamespace("widget/tab");
+	private static final Identifier TAB_HOVER = Identifier.withDefaultNamespace("widget/tab_highlighted");
+	private static final Identifier SELECTED = Identifier.withDefaultNamespace("widget/tab_selected");
+	private static final Identifier SELECTED_HOVER = Identifier.withDefaultNamespace("widget/tab_selected_highlighted");
 
 	private final boolean selected;
 	private final Runnable onPress;
@@ -31,16 +31,16 @@ public class TabWidget extends AbstractWidget {
 	}
 
 	//? if >=1.21.9 {
-	/*@Override
+	@Override
 	public void onClick(MouseButtonEvent event, boolean doubleClick) {
 		if (!selected) onPress.run();
 	}
-	*///?} else {
-	@Override
+	//?} else {
+	/*@Override
 	public void onClick(double mouseX, double mouseY) {
 		if (!selected) onPress.run();
 	}
-	//?}
+	*///?}
 
 	private void draw(Gfx g) {
 		boolean hover = this.isHovered();
@@ -60,11 +60,11 @@ public class TabWidget extends AbstractWidget {
 	}
 
 	//? if >=26.4 {
-	/*@Override
+	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 		draw(new Gfx(graphics));
 	}
-	*///?}
+	//?}
 	//? if >=26.1 <26.4 {
 	/*@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
@@ -72,11 +72,11 @@ public class TabWidget extends AbstractWidget {
 	}
 	*///?}
 	//? if <26.1 {
-	@Override
+	/*@Override
 	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		draw(new Gfx(graphics));
 	}
-	//?}
+	*///?}
 
 	@Override
 	protected void updateWidgetNarration(NarrationElementOutput output) {

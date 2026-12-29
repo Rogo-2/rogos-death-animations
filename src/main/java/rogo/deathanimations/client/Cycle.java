@@ -16,22 +16,22 @@ public final class Cycle {
 
 	public static <T> CycleButton.Builder<T> builder(Function<T, Component> label, T initial) {
 		//? if >=1.21.11 {
-		/*return CycleButton.builder(label, initial);
-		*///?} else {
-		return new OldBuilder<>(label, initial);
-		//?}
+		return CycleButton.builder(label, initial);
+		//?} else {
+		/*return new OldBuilder<>(label, initial);
+		*///?}
 	}
 
 	public static CycleButton.Builder<Boolean> booleanBuilder(Component on, Component off, boolean initial) {
 		//? if >=1.21.11 {
-		/*return CycleButton.booleanBuilder(on, off, initial);
-		*///?} else {
-		return CycleButton.booleanBuilder(on, off).withInitialValue(initial);
-		//?}
+		return CycleButton.booleanBuilder(on, off, initial);
+		//?} else {
+		/*return CycleButton.booleanBuilder(on, off).withInitialValue(initial);
+		*///?}
 	}
 
 	//? if <1.21.11 {
-	private static final class OldBuilder<T> extends CycleButton.Builder<T> {
+	/*private static final class OldBuilder<T> extends CycleButton.Builder<T> {
 		private final T initial;
 
 		OldBuilder(Function<T, Component> label, T initial) {
@@ -46,5 +46,5 @@ public final class Cycle {
 			return withInitialValue(initial); // now the choices are there, the starting value can be found among them
 		}
 	}
-	//?}
+	*///?}
 }

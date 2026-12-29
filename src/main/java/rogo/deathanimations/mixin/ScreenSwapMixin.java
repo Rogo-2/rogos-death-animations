@@ -9,17 +9,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rogo.deathanimations.client.WorldPreview;
 import rogo.deathanimations.client.OwnDeath;
 //? if >=26.2 {
-/*import net.minecraft.client.gui.Gui;
-*///?} else {
-import net.minecraft.client.Minecraft;
-//?}
+import net.minecraft.client.gui.Gui;
+//?} else {
+/*import net.minecraft.client.Minecraft;
+*///?}
 
 /** When Minecraft opens its death screen, ours opens instead (if turned on). */
 //? if >=26.2 {
-/*@Mixin(Gui.class)
-*///?} else {
-@Mixin(Minecraft.class)
-//?}
+@Mixin(Gui.class)
+//?} else {
+/*@Mixin(Minecraft.class)
+*///?}
 public abstract class ScreenSwapMixin {
 	// during a preview, Esc doesn't flash the pause menu: the preview fades out instead
 	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)

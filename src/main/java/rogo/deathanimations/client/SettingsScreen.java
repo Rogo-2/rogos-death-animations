@@ -10,10 +10,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 //? if >=26.1 {
-/*import net.minecraft.client.gui.GuiGraphicsExtractor;
-*///?} else {
-import net.minecraft.client.gui.GuiGraphics;
-//?}
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;
+*///?}
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -257,6 +257,8 @@ public class SettingsScreen extends Screen {
 	}
 	private Dropdown pendingDropdown;
 	private DropdownList dropdownList;
+	/** Before 1.21.9: the next mouse release belongs to the dropdown (see mouseClicked). */
+	private boolean swallowRelease;
 
 	/** A button like "Style: Crystal Shatter ▼". Clicking it opens the list (in columns if it's long). */
 	private Button dropdown(String key, String title, List<String> labels, List<String> tips, int selected,
@@ -283,17 +285,17 @@ public class SettingsScreen extends Screen {
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		if (!(Screens.current() instanceof SettingsScreen s) || s.openDropdown == null || s.dropdownList == null || widget == s.dropdownList) return false;
 		//? if >=1.21.5 {
-		/*double mx = mc.mouseHandler.getScaledXPos(mc.getWindow()), my = mc.mouseHandler.getScaledYPos(mc.getWindow());
-		*///?} else {
-		double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
+		double mx = mc.mouseHandler.getScaledXPos(mc.getWindow()), my = mc.mouseHandler.getScaledYPos(mc.getWindow());
+		//?} else {
+		/*double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
 		double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
-		//?}
+		*///?}
 		return s.dropdownList.isMouseOver(mx, my);
 	}
 
 	/** While a dropdown is open, clicks go to its choices first; a click anywhere else closes it. */
 	//? if >=1.21.9 {
-	/*@Override
+	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (openDropdown != null && dropdownList != null) {
 			if (dropdownList.isMouseOver(event.x(), event.y())) return dropdownList.mouseClicked(event, doubleClick);
@@ -303,8 +305,8 @@ public class SettingsScreen extends Screen {
 		}
 		return super.mouseClicked(event, doubleClick);
 	}
-	*///?} else {
-	@Override
+	//?} else {
+	/*@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
 		if (openDropdown != null && dropdownList != null) {
 			boolean overList = dropdownList.isMouseOver(mouseX, mouseY); // (picking a choice rebuilds the screen)
@@ -313,18 +315,28 @@ public class SettingsScreen extends Screen {
 				openDropdown = null;
 				this.rebuildWidgets();
 			}
-			// old versions send the mouse release to whatever is focused: after the list closes that can be a new slider
-			// right under the mouse (Height, when you pick Launch), which then clicks a second time
+			// the release of this click belongs to the dropdown too: old versions would send it to the slider
+			// behind the list after it closes, which then played a second click sound
+			this.swallowRelease = true;
 			this.setDragging(false);
 			this.setFocused(null);
 			return handled;
 		}
 		return super.mouseClicked(mouseX, mouseY, button);
 	}
-	//?}
+	@Override
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		if (swallowRelease) {
+			swallowRelease = false;
+			return true;
+		}
+		return super.mouseReleased(mouseX, mouseY, button);
+	}
+
+	*///?}
 
 	//? if >=1.21.9 {
-	/*@Override
+	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		if (openDropdown != null && event.key() == 256) { // Esc closes the dropdown, not the settings
 			openDropdown = null;
@@ -333,8 +345,8 @@ public class SettingsScreen extends Screen {
 		}
 		return super.keyPressed(event);
 	}
-	*///?} else {
-	@Override
+	//?} else {
+	/*@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 		if (openDropdown != null && keyCode == 256) { // Esc closes the dropdown, not the settings
 			openDropdown = null;
@@ -343,7 +355,7 @@ public class SettingsScreen extends Screen {
 		}
 		return super.keyPressed(keyCode, scanCode, modifiers);
 	}
-	//?}
+	*///?}
 
 	/** how far the drawn things (section names, lines, notes) moved since the widgets were built */
 	private int scrollShift() {
@@ -1048,10 +1060,10 @@ public class SettingsScreen extends Screen {
 		}).bounds(x, y, 56, 20).build());
 		EditBox searchBox = this.addRenderableWidget(new EditBox(this.font, x + 60, y, w - 60, 20, Component.literal("Search")));
 		//? if >=1.21.9 {
-		/*searchBox.setHint(Component.literal("Search sounds...").withStyle(EditBox.SEARCH_HINT_STYLE));
-		*///?} else {
-		searchBox.setHint(Component.literal("Search sounds...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-		//?}
+		searchBox.setHint(Component.literal("Search sounds...").withStyle(EditBox.SEARCH_HINT_STYLE));
+		//?} else {
+		/*searchBox.setHint(Component.literal("Search sounds...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+		*///?}
 		searchBox.setValue(search);
 		searchBox.setResponder(text -> {
 			search = text;
@@ -1195,10 +1207,10 @@ public class SettingsScreen extends Screen {
 
 	private static void setVisible(AbstractWidget widget, boolean visible) {
 		//? if >=26.4 {
-		/*widget.setVisible(visible);
-		*///?} else {
-		widget.visible = visible;
-		//?}
+		widget.setVisible(visible);
+		//?} else {
+		/*widget.visible = visible;
+		*///?}
 	}
 
 	// ------------------------------------------------------------ bottom buttons
@@ -1367,7 +1379,7 @@ public class SettingsScreen extends Screen {
 
 	// The preview is drawn with the background, so the buttons on top of it stay visible.
 	//? if >=26.4 {
-	/*@Override
+	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics) {
 		super.extractBackground(graphics);
 		Gfx g = new Gfx(graphics);
@@ -1379,7 +1391,7 @@ public class SettingsScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
 	}
-	*///?}
+	//?}
 	//? if >=26.1 <26.4 {
 	/*@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
@@ -1395,7 +1407,7 @@ public class SettingsScreen extends Screen {
 	}
 	*///?}
 	//? if <26.1 {
-	@Override
+	/*@Override
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.renderBackground(graphics, mouseX, mouseY, delta);
 		Gfx g = new Gfx(graphics);
@@ -1407,7 +1419,7 @@ public class SettingsScreen extends Screen {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		super.render(graphics, mouseX, mouseY, delta);
 	}
-	//?}
+	*///?}
 
 	private void drawPreview(Gfx g) {
 		g.headerSeparator(0, TAB_Y + 20, this.width); // vanilla line under the tabs (they sit on it)

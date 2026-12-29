@@ -10,20 +10,20 @@ import rogo.deathanimations.client.OwnDeathScreen;
 import rogo.deathanimations.client.ScreenEffects;
 import rogo.deathanimations.client.ScreenFade;
 //? if >=26.1 {
-/*import net.minecraft.client.gui.GuiGraphicsExtractor;
-*///?} else {
-import net.minecraft.client.gui.GuiGraphics;
-//?}
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;
+*///?}
 
 /** The fade to black goes over every screen too (like the "loading terrain" screen when you respawn). */
 @Mixin(Screen.class)
 public abstract class ScreenFadeMixin {
 	//? if >=26.4 {
-	/*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("TAIL"))
+	@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("TAIL"))
 	private void rda$fade(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		rda$draw(new Gfx(graphics));
 	}
-	*///?}
+	//?}
 	//? if >=26.1 <26.4 {
 	/*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("TAIL"))
 	private void rda$fade(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
@@ -37,11 +37,11 @@ public abstract class ScreenFadeMixin {
 	}
 	*///?}
 	//? if <1.21.9 {
-	@Inject(method = "renderWithTooltip", at = @At("TAIL"))
+	/*@Inject(method = "renderWithTooltip", at = @At("TAIL"))
 	private void rda$fadeOld(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		rda$draw(new Gfx(graphics));
 	}
-	//?}
+	*///?}
 
 	private void rda$draw(Gfx g) {
 		// our death screen draws the red edge / darkening under its buttons itself

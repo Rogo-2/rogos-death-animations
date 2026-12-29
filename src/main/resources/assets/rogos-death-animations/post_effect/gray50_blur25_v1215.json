@@ -13,37 +13,35 @@
                 }
             ],
             "output": "swap",
-            "uniforms": {
-                "ColorConfig": [
-                    {
-                        "name": "RedMatrix",
-                        "type": "vec3",
-                        "value": [
-                            0.65,
-                            0.295,
-                            0.055
-                        ]
-                    },
-                    {
-                        "name": "GreenMatrix",
-                        "type": "vec3",
-                        "value": [
-                            0.15,
-                            0.795,
-                            0.055
-                        ]
-                    },
-                    {
-                        "name": "BlueMatrix",
-                        "type": "vec3",
-                        "value": [
-                            0.15,
-                            0.295,
-                            0.555
-                        ]
-                    }
-                ]
-            }
+            "uniforms": [
+                {
+                    "name": "RedMatrix",
+                    "type": "vec3",
+                    "values": [
+                        0.65,
+                        0.295,
+                        0.055
+                    ]
+                },
+                {
+                    "name": "GreenMatrix",
+                    "type": "vec3",
+                    "values": [
+                        0.15,
+                        0.795,
+                        0.055
+                    ]
+                },
+                {
+                    "name": "BlueMatrix",
+                    "type": "vec3",
+                    "values": [
+                        0.15,
+                        0.295,
+                        0.555
+                    ]
+                }
+            ]
         },
         {
             "vertex_shader": "minecraft:post/blur",
@@ -56,23 +54,23 @@
                 }
             ],
             "output": "minecraft:main",
-            "uniforms": {
-                "BlurConfig": [
-                    {
-                        "name": "BlurDir",
-                        "type": "vec2",
-                        "value": [
-                            1.0,
-                            0.0
-                        ]
-                    },
-                    {
-                        "name": "Radius",
-                        "type": "float",
-                        "value": 2.0
-                    }
-                ]
-            }
+            "uniforms": [
+                {
+                    "name": "BlurDir",
+                    "type": "vec2",
+                    "values": [
+                        1.0,
+                        0.0
+                    ]
+                },
+                {
+                    "name": "Radius",
+                    "type": "float",
+                    "values": [
+                        2.0
+                    ]
+                }
+            ]
         },
         {
             "vertex_shader": "minecraft:post/blur",
@@ -85,23 +83,23 @@
                 }
             ],
             "output": "swap",
-            "uniforms": {
-                "BlurConfig": [
-                    {
-                        "name": "BlurDir",
-                        "type": "vec2",
-                        "value": [
-                            0.0,
-                            1.0
-                        ]
-                    },
-                    {
-                        "name": "Radius",
-                        "type": "float",
-                        "value": 2.0
-                    }
-                ]
-            }
+            "uniforms": [
+                {
+                    "name": "BlurDir",
+                    "type": "vec2",
+                    "values": [
+                        0.0,
+                        1.0
+                    ]
+                },
+                {
+                    "name": "Radius",
+                    "type": "float",
+                    "values": [
+                        2.0
+                    ]
+                }
+            ]
         },
         {
             "vertex_shader": "minecraft:post/blit",
@@ -112,21 +110,19 @@
                     "target": "swap"
                 }
             ],
-            "uniforms": {
-                "BlitConfig": [
-                    {
-                        "name": "ColorModulate",
-                        "type": "vec4",
-                        "value": [
-                            1.0,
-                            1.0,
-                            1.0,
-                            1.0
-                        ]
-                    }
-                ]
-            },
-            "output": "minecraft:main"
+            "output": "minecraft:main",
+            "uniforms": [
+                {
+                    "name": "ColorModulate",
+                    "type": "vec4",
+                    "values": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                }
+            ]
         }
     ]
 }

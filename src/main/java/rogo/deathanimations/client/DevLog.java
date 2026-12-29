@@ -22,24 +22,19 @@ public final class DevLog {
 		if (ON) DeathAnimations.LOGGER.info("[dev] {} sound: {} ({}%)", where, sound.location(), Math.round(volume * 100));
 	}
 
-	/** A button click sound: which widget played it (the first screen or widget class on the way there). */
-	public static void click(net.minecraft.client.resources.sounds.SoundInstance sound) {
-		if (!ON || sound == null) return;
-		//? if >=1.21.11 {
-		/*String id = sound.getResourceLocation().getPath();
-		*///?} else {
-		String id = sound.getLocation().getPath();
-		//?}
-		if (!id.equals("ui.button.click")) return;
-		String from = "?";
+	/** A widget played its click sound: which one, its label, and on what (mouseClicked = press, onRelease = letting go). */
+	public static void click(net.minecraft.client.gui.components.AbstractWidget widget) {
+		if (!ON) return;
+		String why = "?";
+		boolean next = false;
 		for (StackTraceElement e : Thread.currentThread().getStackTrace()) {
-			String c = e.getClassName();
-			if (c.contains("DevLog") || c.contains("SoundManager") || c.contains("Thread") || c.contains("SoundLog")) continue;
-			if (c.startsWith("rogo.") || c.contains("gui")) {
-				from = c.substring(c.lastIndexOf('.') + 1) + "." + e.getMethodName();
+			if (next && !e.getMethodName().equals("playDownSound")) {
+				why = e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1) + "." + e.getMethodName();
 				break;
 			}
+			if (e.getMethodName().equals("playDownSound")) next = true;
 		}
-		DeathAnimations.LOGGER.info("[dev] click sound from {}", from);
+		DeathAnimations.LOGGER.info("[dev] click sound: {} \"{}\" via {}", widget.getClass().getSimpleName(),
+				widget.getMessage().getString(), why);
 	}
 }

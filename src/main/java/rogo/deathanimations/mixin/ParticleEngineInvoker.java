@@ -11,8 +11,8 @@ public interface ParticleEngineInvoker {
 	void rda$clearParticles();
 
 	//? if <1.21.9 {
-	// before 1.21.9 the particle pictures belong to the particle engine
+	/*// before 1.21.9 the particle pictures belong to the particle engine
 	@org.spongepowered.asm.mixin.gen.Accessor("textureAtlas")
 	net.minecraft.client.renderer.texture.TextureAtlas rda$particleAtlas();
-	//?}
+	*///?}
 }

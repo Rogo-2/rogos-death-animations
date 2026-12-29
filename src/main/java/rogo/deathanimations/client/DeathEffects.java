@@ -11,10 +11,10 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 //? if >=26.2 {
-/*import net.minecraft.world.entity.EntityTypes;
-*///?} else {
-import net.minecraft.world.entity.EntityType;
-//?}
+import net.minecraft.world.entity.EntityTypes;
+//?} else {
+/*import net.minecraft.world.entity.EntityType;
+*///?}
 
 import java.util.Random;
 
@@ -42,10 +42,10 @@ public final class DeathEffects {
 
 		if (settings.style == DeathStyle.LIGHTNING) {
 			//? if >=26.2 {
-			/*LightningBolt bolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
-			*///?} else {
-			LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
-			//?}
+			LightningBolt bolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
+			//?} else {
+			/*LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
+			*///?}
 			bolt.setId(nextFakeId--);
 			DeathSounds.setBoltVolume(bolt.getId(), DeathSounds.thunderVolume(settings)); // thunder at your volume (none unless Style's sound)
 			bolt.setPos(entity.getX(), entity.getY(), entity.getZ());

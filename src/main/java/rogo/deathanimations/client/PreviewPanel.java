@@ -2,17 +2,17 @@ package rogo.deathanimations.client;
 
 import net.minecraft.client.Minecraft;
 //? if >=1.21.9 {
-/*import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.data.AtlasIds;
-*///?} else {
-import net.minecraft.client.renderer.entity.state.PlayerRenderState;
-//?}
+//?} else {
+/*import net.minecraft.client.renderer.entity.state.PlayerRenderState;
+*///?}
 import net.minecraft.client.renderer.entity.state.LightningBoltRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.entity.state.ZombieRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -21,11 +21,11 @@ import net.minecraft.sounds.SoundEvents;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 //? if >=26.2 {
-/*import net.minecraft.core.Holder;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.EntityTypes;
-*///?} else {
-import net.minecraft.world.entity.EntityType;
-//?}
+//?} else {
+/*import net.minecraft.world.entity.EntityType;
+*///?}
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -241,10 +241,10 @@ public final class PreviewPanel {
 
 	static SimpleSoundInstance uiSound(SoundEvent sound, float volume, float pitch) {
 		//? if >=26.4 {
-		/*return SimpleSoundInstance.forUI(Holder.direct(sound), pitch, volume);
-		*///?} else {
-		return SimpleSoundInstance.forUI(sound, pitch, volume);
-		//?}
+		return SimpleSoundInstance.forUI(Holder.direct(sound), pitch, volume);
+		//?} else {
+		/*return SimpleSoundInstance.forUI(sound, pitch, volume);
+		*///?}
 	}
 
 	/** {friction, gravity} per tick, roughly like the real particles */
@@ -391,7 +391,7 @@ public final class PreviewPanel {
 			int size = Math.max(2, Math.round(p.size * pixelsPerBlock));
 			int px = centerX + (int) Math.round(p.x * pixelsPerBlock);
 			int py = feetY - (int) Math.round(p.y * pixelsPerBlock);
-			TextureAtlasSprite sprite = particleSprite(ResourceLocation.withDefaultNamespace(spriteName(p.kind, age)));
+			TextureAtlasSprite sprite = particleSprite(Identifier.withDefaultNamespace(spriteName(p.kind, age)));
 			g.sprite(sprite, px - size / 2, py - size / 2, size, size, (alpha << 24) | p.color);
 		}
 
@@ -403,19 +403,19 @@ public final class PreviewPanel {
 	private void drawBolt(Gfx g, int x1, int y1, int x2, int y2, int feetY) {
 		LightningBoltRenderState bolt = new LightningBoltRenderState();
 		//? if >=26.2 {
-		/*bolt.entityType = EntityTypes.LIGHTNING_BOLT;
-		*///?}
+		bolt.entityType = EntityTypes.LIGHTNING_BOLT;
+		//?}
 		//? if >=1.21.5 <26.2 {
 		/*bolt.entityType = EntityType.LIGHTNING_BOLT;
 		*///?}
 		//? if <1.21.5 {
-		EntityRenderers.tag(bolt, EntityType.LIGHTNING_BOLT);
-		//?}
+		/*EntityRenderers.tag(bolt, EntityType.LIGHTNING_BOLT);
+		*///?}
 		bolt.seed = boltSeed;
 		// (before 1.21.9 the GUI draws entities full bright by itself)
 		//? if >=1.21.9 {
-		/*bolt.lightCoords = FULL_BRIGHT;
-		*///?}
+		bolt.lightCoords = FULL_BRIGHT;
+		//?}
 		float scale = (y2 - y1) / 16F * zoom(); // about 16 blocks of the bolt fit in the box at 100%
 		float centerY = y1 + (y2 - y1) / 2F;
 		Vector3f translation = new Vector3f(0F, (feetY - centerY) / scale, 0F); // bolt hits the ground at the feet
@@ -426,12 +426,12 @@ public final class PreviewPanel {
 	}
 
 	/** One of Minecraft's particle pictures. */
-	private static TextureAtlasSprite particleSprite(ResourceLocation id) {
+	private static TextureAtlasSprite particleSprite(Identifier id) {
 		//? if >=1.21.9 {
-		/*return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES).getSprite(id);
-		*///?} else {
-		return ((rogo.deathanimations.mixin.ParticleEngineInvoker) Minecraft.getInstance().particleEngine).rda$particleAtlas().getSprite(id);
-		//?}
+		return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES).getSprite(id);
+		//?} else {
+		/*return ((rogo.deathanimations.mixin.ParticleEngineInvoker) Minecraft.getInstance().particleEngine).rda$particleAtlas().getSprite(id);
+		*///?}
 	}
 
 	private LivingEntityRenderState createState(float time) {
@@ -439,21 +439,21 @@ public final class PreviewPanel {
 		if (zombie) {
 			ZombieRenderState z = new ZombieRenderState();
 			//? if >=26.2 {
-			/*z.entityType = EntityTypes.ZOMBIE;
-			*///?}
+			z.entityType = EntityTypes.ZOMBIE;
+			//?}
 			//? if >=1.21.5 <26.2 {
 			/*z.entityType = EntityType.ZOMBIE;
 			*///?}
 			//? if <1.21.5 {
-			EntityRenderers.tag(z, EntityType.ZOMBIE);
-			//?}
+			/*EntityRenderers.tag(z, EntityType.ZOMBIE);
+			*///?}
 			state = z;
 		} else {
 			//? if >=1.21.9 {
-			/*AvatarRenderState p = new AvatarRenderState();
-			*///?} else {
-			PlayerRenderState p = new PlayerRenderState();
-			//?}
+			AvatarRenderState p = new AvatarRenderState();
+			//?} else {
+			/*PlayerRenderState p = new PlayerRenderState();
+			*///?}
 			Minecraft mc = Minecraft.getInstance();
 			p.skin = mc.player != null ? mc.player.getSkin() : DefaultPlayerSkin.getDefaultSkin();
 			p.showHat = p.showJacket = p.showLeftPants = p.showRightPants = p.showLeftSleeve = p.showRightSleeve = true;
@@ -464,8 +464,8 @@ public final class PreviewPanel {
 		state.scale = 1F;
 		// (before 1.21.9 the GUI draws entities full bright by itself)
 		//? if >=1.21.9 {
-		/*state.lightCoords = FULL_BRIGHT;
-		*///?}
+		state.lightCoords = FULL_BRIGHT;
+		//?}
 		state.ageInTicks = time;
 		state.bodyRot = 180F + 25F + turn; // turned a little, so it doesn't look flat (+ how far you dragged it)
 		state.yRot = 0F;

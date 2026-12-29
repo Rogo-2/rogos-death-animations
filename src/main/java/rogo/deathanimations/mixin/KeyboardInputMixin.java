@@ -18,11 +18,11 @@ public abstract class KeyboardInputMixin extends ClientInput {
 		if (WorldPreview.locksMovement()) {
 			this.keyPresses = Input.EMPTY;
 			//? if >=1.21.5 {
-			/*this.moveVector = Vec2.ZERO;
-			*///?} else {
-			this.leftImpulse = 0F;
+			this.moveVector = Vec2.ZERO;
+			//?} else {
+			/*this.leftImpulse = 0F;
 			this.forwardImpulse = 0F;
-			//?}
+			*///?}
 		}
 	}
 }

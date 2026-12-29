@@ -44,10 +44,10 @@ public abstract class VanillaDeathScreenMixin {
 		for (Button button : screen.rda$getExitButtons()) {
 			button.active = on;
 			//? if >=26.4 {
-			/*button.setVisible(on);
-			*///?} else {
-			button.visible = on;
-			//?}
+			button.setVisible(on);
+			//?} else {
+			/*button.visible = on;
+			*///?}
 		}
 	}
 }

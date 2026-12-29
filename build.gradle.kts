@@ -94,6 +94,7 @@ tasks {
         val filterTag = when {
             sc.current.parsed >= "26.4" -> "v26"
             sc.current.parsed >= "1.21.9" -> "v121"
+            sc.current.parsed >= "1.21.6" -> "v1216"
             sc.current.parsed >= "1.21.5" -> "v1215"
             else -> "v1213"
         }

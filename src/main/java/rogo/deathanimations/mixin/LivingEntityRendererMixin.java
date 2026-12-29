@@ -53,7 +53,7 @@ public abstract class LivingEntityRendererMixin {
 	}
 
 	//? if <1.21.9 {
-	/* Before 1.21.9 Minecraft draws the body at the entity's real position, not the render state's, so move it here */
+	/*/^ Before 1.21.9 Minecraft draws the body at the entity's real position, not the render state's, so move it here ^/
 	@Inject(method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
 			at = @At("HEAD"))
 	private void rda$moveBody(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack pose,
@@ -61,7 +61,7 @@ public abstract class LivingEntityRendererMixin {
 		double[] offset = ((DeathRenderState) state).rda$getOffset();
 		if (offset[0] != 0 || offset[1] != 0 || offset[2] != 0) pose.translate(offset[0], offset[1], offset[2]);
 	}
-	//?}
+	*///?}
 
 	/** Fade out: the body gets more see-through as the death goes on. */
 	@Inject(method = "getModelTint", at = @At("RETURN"), cancellable = true)

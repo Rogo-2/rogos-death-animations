@@ -6,10 +6,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import rogo.deathanimations.mixin.DeathScreenAccessor;
 //? if >=26.1 {
-/*import net.minecraft.client.gui.GuiGraphicsExtractor;
-*///?} else {
-import net.minecraft.client.gui.GuiGraphics;
-//?}
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;
+*///?}
 
 /**
  * Our death screen: nothing in the way while the death animation plays,
@@ -55,9 +55,9 @@ public class OwnDeathScreen extends Screen {
 	/** Minecraft's own "Title screen" logic: asks "Are you sure?" first (straight out in hardcore). */
 	private void exitToTitle() {
 		//? if <1.21.11 {
-		// before 1.21.11 a screen only gets the game when it's shown, and Minecraft's death screen never was
+		/*// before 1.21.11 a screen only gets the game when it's shown, and Minecraft's death screen never was
 		vanilla.init(this.minecraft, this.width, this.height);
-		//?}
+		*///?}
 		((DeathScreenAccessor) vanilla).rda$exitToTitle();
 	}
 
@@ -133,7 +133,7 @@ public class OwnDeathScreen extends Screen {
 	// ------------------------------------------------------------ drawing
 
 	//? if >=26.4 {
-	/*@Override
+	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics) {
 		drawBackground(new Gfx(graphics));
 	}
@@ -143,7 +143,7 @@ public class OwnDeathScreen extends Screen {
 		super.extractRenderState(graphics);
 		drawText(new Gfx(graphics));
 	}
-	*///?}
+	//?}
 	//? if >=26.1 <26.4 {
 	/*@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
@@ -157,7 +157,7 @@ public class OwnDeathScreen extends Screen {
 	}
 	*///?}
 	//? if <26.1 {
-	@Override
+	/*@Override
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		drawBackground(new Gfx(graphics));
 	}
@@ -167,7 +167,7 @@ public class OwnDeathScreen extends Screen {
 		super.render(graphics, mouseX, mouseY, delta);
 		drawText(new Gfx(graphics));
 	}
-	//?}
+	*///?}
 
 	/** No blur and no red screen: you watch the animation. Only a soft dark band under the buttons. */
 	private void drawBackground(Gfx g) {

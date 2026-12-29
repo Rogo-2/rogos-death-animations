@@ -9,12 +9,12 @@ import rogo.deathanimations.client.AutoRespawnMode;
 import rogo.deathanimations.client.ModConfig;
 import rogo.deathanimations.client.OwnDeath;
 //? if >=26.3 {
-/*import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import rogo.deathanimations.client.ScreenEffects;
 
 import java.util.ArrayList;
 import java.util.List;
-*///?}
+//?}
 
 /**
  * Minecraft asks this right when you die: "show the death screen, or respawn instantly?"
@@ -48,14 +48,14 @@ public abstract class LocalPlayerMixin {
 	}
 
 	//? if >=26.3 {
-	/*/^* 26.x: the screen filters come from this list every frame, so ours is added while you're dead. ^/
+	/** 26.x: the screen filters come from this list every frame, so ours is added while you're dead. */
 	@Inject(method = "getActivePostEffects", at = @At("RETURN"), cancellable = true)
-	private void rda$addDeathFilter(CallbackInfoReturnable<List<ResourceLocation>> cir) {
-		ResourceLocation filter = ScreenEffects.filter();
+	private void rda$addDeathFilter(CallbackInfoReturnable<List<Identifier>> cir) {
+		Identifier filter = ScreenEffects.filter();
 		if (filter == null) return;
-		List<ResourceLocation> list = new ArrayList<>(cir.getReturnValue());
+		List<Identifier> list = new ArrayList<>(cir.getReturnValue());
 		list.add(filter);
 		cir.setReturnValue(list);
 	}
-	*///?}
+	//?}
 }

@@ -13,37 +13,35 @@
                 }
             ],
             "output": "swap",
-            "uniforms": {
-                "ColorConfig": [
-                    {
-                        "name": "RedMatrix",
-                        "type": "vec3",
-                        "value": [
-                            0.3,
-                            0.59,
-                            0.11
-                        ]
-                    },
-                    {
-                        "name": "GreenMatrix",
-                        "type": "vec3",
-                        "value": [
-                            0.3,
-                            0.59,
-                            0.11
-                        ]
-                    },
-                    {
-                        "name": "BlueMatrix",
-                        "type": "vec3",
-                        "value": [
-                            0.3,
-                            0.59,
-                            0.11
-                        ]
-                    }
-                ]
-            }
+            "uniforms": [
+                {
+                    "name": "RedMatrix",
+                    "type": "vec3",
+                    "values": [
+                        0.3,
+                        0.59,
+                        0.11
+                    ]
+                },
+                {
+                    "name": "GreenMatrix",
+                    "type": "vec3",
+                    "values": [
+                        0.3,
+                        0.59,
+                        0.11
+                    ]
+                },
+                {
+                    "name": "BlueMatrix",
+                    "type": "vec3",
+                    "values": [
+                        0.3,
+                        0.59,
+                        0.11
+                    ]
+                }
+            ]
         },
         {
             "vertex_shader": "minecraft:post/blit",
@@ -54,21 +52,19 @@
                     "target": "swap"
                 }
             ],
-            "uniforms": {
-                "BlitConfig": [
-                    {
-                        "name": "ColorModulate",
-                        "type": "vec4",
-                        "value": [
-                            1.0,
-                            1.0,
-                            1.0,
-                            1.0
-                        ]
-                    }
-                ]
-            },
-            "output": "minecraft:main"
+            "output": "minecraft:main",
+            "uniforms": [
+                {
+                    "name": "ColorModulate",
+                    "type": "vec4",
+                    "values": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                }
+            ]
         }
     ]
 }

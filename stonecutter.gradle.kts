@@ -1,4 +1,4 @@
-stonecutter active "1.21.3"
+stonecutter active "26.4.1"
 
 stonecutter parameters {
     replacements {
