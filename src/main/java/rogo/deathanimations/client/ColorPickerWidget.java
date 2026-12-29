@@ -30,7 +30,7 @@ public class ColorPickerWidget extends AbstractWidget {
 	private boolean draggingBar = false;
 
 	public ColorPickerWidget(int x, int y, int width, int height, int rgb, IntConsumer onChange) {
-		super(x, y, width, height, Component.literal("Colour"));
+		super(x, y, width, height, Component.literal("Color"));
 		this.onChange = onChange;
 		setColor(rgb);
 	}

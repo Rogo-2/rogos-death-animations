@@ -48,8 +48,8 @@ public enum DeathStyle {
 			case EXPLODE -> "A blast: a bang, smoke going up and fiery bits flying out.";
 			case LAUNCH -> "The body shoots up into the sky with a firework.";
 			case LIGHTNING -> "Lightning strikes the body (only on your screen).";
-			case CRYSTAL_SHATTER -> "The body breaks like glass: shards fly out and fall, in your colour.";
-			case TOTEM_BURST -> "A totem pop: the sound and the particles (in your colour if you pick one).";
+			case CRYSTAL_SHATTER -> "The body breaks like glass: shards fly out and fall, in your color.";
+			case TOTEM_BURST -> "A totem pop: the sound and the particles (in your color if you pick one).";
 		};
 	}
 }

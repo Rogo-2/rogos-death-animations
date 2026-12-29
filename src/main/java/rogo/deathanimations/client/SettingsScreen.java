@@ -473,7 +473,7 @@ public class SettingsScreen extends Screen {
 		List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>();
 		String[] parts = {
 				"Changes how deaths look: your kills, other players' deaths, mobs, and your own death. "
-						+ "Each tab has its own style, colours, sound and preview.",
+						+ "Each tab has its own style, colors, sound and preview.",
 				"Everything is only on your screen. Visual only, safe for PvP.",
 				"Master volume is only for this mod. Minecraft's own volume settings still count on top of it.",
 				"Remember to click Done to save your changes.",
@@ -640,7 +640,7 @@ public class SettingsScreen extends Screen {
 					s.launchTrail = value;
 					changed.run();
 				}));
-		trail.setTooltip(tip(style == DeathStyle.LAUNCH ? "Sparks in your colour follow the body up."
+		trail.setTooltip(tip(style == DeathStyle.LAUNCH ? "Sparks in your color follow the body up."
 				: "Only for Launch: sparks follow the body up."));
 		trail.active = style == DeathStyle.LAUNCH;
 		y += ROW;
@@ -654,16 +654,16 @@ public class SettingsScreen extends Screen {
 		contentBottom = Math.max(contentBottom, y + panelScroll);
 
 		// ---- Colour: mode | colour code | open / close the colour box
-		y = section("Colour", y, true);
+		y = section("Color", y, true);
 		CycleButton<ColorMode> mode = panel(Cycle.builder((ColorMode m) -> Component.literal(m.label), s.colorMode)
 				.withValues(ColorMode.values())
-				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
+				.create(x, y, half, 20, Component.literal("Color"), (button, value) -> {
 					s.colorMode = value;
 					changed.run();
 					this.rebuildWidgets();
 				}));
-		mode.setTooltip(tip(style.usesColor ? "Default: the style's own colours.\nCustom: pick your own.\nRainbow: every particle a random colour."
-				: "This style has no colours."));
+		mode.setTooltip(tip(style.usesColor ? "Default: the style's own colors.\nCustom: pick your own.\nRainbow: every particle a random color."
+				: "This style has no colors."));
 		mode.active = style.usesColor;
 		colourRowY = y;
 		boolean customColour = s.colorMode == ColorMode.CUSTOM && style.usesColor;
@@ -672,10 +672,10 @@ public class SettingsScreen extends Screen {
 			swatchX = x2;
 			swatchY = y;
 			swatchColor = () -> s.color;
-			hexBox = panel(new EditBox(this.font, x2 + 24, y, codeWidth, 20, Component.literal("Colour code")));
+			hexBox = panel(new EditBox(this.font, x2 + 24, y, codeWidth, 20, Component.literal("Color code")));
 			hexBox.setMaxLength(7);
 			hexBox.setValue(hex(s.color));
-			hexBox.setTooltip(tip("Colour code, like #FF0000 for red."));
+			hexBox.setTooltip(tip("Color code, like #FF0000 for red."));
 			hexBox.setResponder(text -> {
 				if (updatingColor) return;
 				Integer parsed = parseHex(text);
@@ -691,7 +691,7 @@ public class SettingsScreen extends Screen {
 				scrollToPicker = colourPickerOpen;
 				this.rebuildWidgets();
 			}).bounds(x2 + 24 + codeWidth + 4, y, half - 24 - codeWidth - 4, 20).build());
-			toggle.setTooltip(tip(colourPickerOpen ? "Closes the colour palette." : "Opens a colour palette to pick the colour with the mouse."));
+			toggle.setTooltip(tip(colourPickerOpen ? "Closes the color palette." : "Opens a color palette to pick the color with the mouse."));
 			y += ROW;
 			if (colourPickerOpen) {
 				picker = panel(new ColorPickerWidget(x, y, w, 90, s.color, rgb -> {
@@ -708,7 +708,7 @@ public class SettingsScreen extends Screen {
 		} else {
 			y += ROW;
 			if (style.usesColor) {
-				colourNoteY = y - 2; // "Auto: the style's own colours" under the row
+				colourNoteY = y - 2; // "Auto: the style's own colors" under the row
 				y += 10;
 			}
 		}
@@ -749,7 +749,7 @@ public class SettingsScreen extends Screen {
 	private static final String CUSTOM = "Custom";
 	/** what each step of My own death is about (the line under the timeline) */
 	private static final String[] STEP_ABOUT = {
-			"What happens to your body when you die: the effect, its colour and its sound.",
+			"What happens to your body when you die: the effect, its color and its sound.",
 			"What your camera does while you're dead.",
 			"What you see while you're dead: the death screen, screen effects and death text.",
 			"How you come back: auto respawn and the respawn animation."};
@@ -820,7 +820,7 @@ public class SettingsScreen extends Screen {
 		ValueSlider gray = panel(new ValueSlider(x, y, half, 20, "Black & white", 0, 100, 25,
 				SettingsScreen::percentOrOff, () -> o.grayPercent, v -> o.grayPercent = v, () -> {
 		}));
-		gray.setTooltip(tip("Takes the colour out of the world while you're dead."));
+		gray.setTooltip(tip("Takes the color out of the world while you're dead."));
 		ValueSlider blur = panel(new ValueSlider(x2, y, half, 20, "Blur", 0, 100, 25,
 				SettingsScreen::percentOrOff, () -> o.blurPercent, v -> o.blurPercent = v, () -> {
 		}));
@@ -898,21 +898,21 @@ public class SettingsScreen extends Screen {
 		// colour: the same as the effect's (Default / Custom with swatch, code and Palette / Rainbow)
 		CycleButton<ColorMode> colorMode = panel(Cycle.builder((ColorMode m) -> Component.literal(m.label), o.textColorMode)
 				.withValues(ColorMode.values())
-				.create(x, y, half, 20, Component.literal("Colour"), (button, value) -> {
+				.create(x, y, half, 20, Component.literal("Color"), (button, value) -> {
 					o.textColorMode = value;
 					this.rebuildWidgets();
 				}));
-		colorMode.setTooltip(tip("Default: red.\nCustom: pick your own.\nRainbow: the colours keep changing."));
+		colorMode.setTooltip(tip("Default: red.\nCustom: pick your own.\nRainbow: the colors keep changing."));
 		colorMode.active = textOn;
 		if (textOn && o.textColorMode == ColorMode.CUSTOM) {
 			int codeWidth = 54;
 			swatchX = x2;
 			swatchY = y;
 			swatchColor = () -> o.textColor;
-			hexBox = panel(new EditBox(this.font, x2 + 24, y, codeWidth, 20, Component.literal("Colour code")));
+			hexBox = panel(new EditBox(this.font, x2 + 24, y, codeWidth, 20, Component.literal("Color code")));
 			hexBox.setMaxLength(7);
 			hexBox.setValue(hex(o.textColor));
-			hexBox.setTooltip(tip("Colour code, like #FF0000 for red."));
+			hexBox.setTooltip(tip("Color code, like #FF0000 for red."));
 			hexBox.setResponder(t -> {
 				if (updatingColor) return;
 				Integer parsed = parseHex(t);
@@ -927,7 +927,7 @@ public class SettingsScreen extends Screen {
 				scrollToPicker = colourPickerOpen;
 				this.rebuildWidgets();
 			}).bounds(x2 + 24 + codeWidth + 4, y, half - 24 - codeWidth - 4, 20).build());
-			toggle.setTooltip(tip(colourPickerOpen ? "Closes the colour palette." : "Opens a colour palette to pick the colour with the mouse."));
+			toggle.setTooltip(tip(colourPickerOpen ? "Closes the color palette." : "Opens a color palette to pick the color with the mouse."));
 			y += ROW;
 			if (colourPickerOpen) {
 				picker = panel(new ColorPickerWidget(x, y, w, 90, o.textColor, rgb -> {
@@ -1533,7 +1533,7 @@ public class SettingsScreen extends Screen {
 		}
 		int colourNoteY = this.colourNoteY + d, soundHintY = this.soundHintY + d, swatchY = this.swatchY + d;
 		if (this.colourNoteY >= 0 && colourNoteY >= panelTop && colourNoteY + 9 <= bottom && s.style.usesColor && s.colorMode != ColorMode.CUSTOM) {
-			String note = s.colorMode == ColorMode.AUTO ? "Default: the style's own colours" : "Rainbow: every particle a random colour";
+			String note = s.colorMode == ColorMode.AUTO ? "Default: the style's own colors" : "Rainbow: every particle a random color";
 			g.text(this.font, Component.literal(note), left(), colourNoteY, DARK_GREY);
 		}
 		int particlesNoteY = this.particlesNoteY + d;

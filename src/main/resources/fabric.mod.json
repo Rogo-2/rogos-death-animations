@@ -3,7 +3,7 @@
 	"id": "${id}",
 	"version": "${version}",
 	"name": "${name}",
-	"description": "Changes how deaths look: your kills, other players' deaths, mobs and your own death. Styles, colours, sounds, a death camera and a cinematic death screen. Visual only, safe for PvP.",
+	"description": "Changes how deaths look: your kills, other players' deaths, mobs and your own death. Styles, colors, sounds, a death camera and a cinematic death screen. Visual only, safe for PvP.",
 	"authors": [
 		"Rogo"
 	],

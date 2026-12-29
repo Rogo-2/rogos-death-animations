@@ -1,7 +1,7 @@
 # Rogo's Death Animations
 
 Choose how deaths look in Minecraft: your kills, other players' deaths, mobs and your own death.
-Styles, colours, sounds, a death camera and a cinematic death screen.
+Styles, colors, sounds, a death camera and a cinematic death screen.
 
 **Client-side and visual only.** Nothing changes on the server, so it's safe for PvP and works anywhere.
 
@@ -30,9 +30,9 @@ Each tab has its own settings, so your kills can look different from everything 
 | Crystal Shatter | Glass shards fly out and fall |
 | Totem Burst | Totem particles burst out |
 
-Most styles let you change the amount, speed, size and colour of the particles (your own colour, or rainbow), how long the body stays, and whether it stops in place or keeps moving.
+Most styles let you change the amount, speed, size and color of the particles (your own color, or rainbow), how long the body stays, and whether it stops in place or keeps moving.
 
-![Colours](media/colour.gif)
+![Colors](media/colour.gif)
 
 **Sounds:** the style's own sound, Minecraft's death sound, any sound from the game, a few extra sounds that come with the mod, your own `.ogg` files, or no sound at all.
 
@@ -65,7 +65,7 @@ Try everything before you use it:
 ![Eliminated](media/eliminated.png)
 ![Explode](media/explode.png)
 ![Style list](media/style-list.png)
-![Colour picker](media/colour-picker.png)
+![Color picker](media/colour-picker.png)
 ![My own death steps](media/own-death-steps.png)
 ![My kills tab](media/settings-my-kills.png)
 
